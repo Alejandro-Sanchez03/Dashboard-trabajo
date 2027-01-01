@@ -73,10 +73,11 @@ export function html(): string {
   // Festivos por pedir (trabajados, sin pedir todavía)
   const sin = sinDisfrutar();
   const porPedir = sin.filter(x => x.estado === 'pendiente');
-  const otros = sin.length - porPedir.length;
-  const festSub = porPedir.length
-    ? `Más antiguo: ${fechaCorta(C.desdeIso(porPedir[0].fecha)!)}${otros ? ` · ${otros} ya pedidos` : ''}`
-    : otros ? `${otros} ya pedidos` : 'Ninguno por pedir';
+  const pedidos = sin.filter(x => x.estado === 'solicitado').length;
+  const concedidos = sin.filter(x => x.estado === 'concedido').length;
+  const festSub = sin.length
+    ? `${porPedir.length} por pedir${pedidos ? ` · ${pedidos} pedidos` : ''}${concedidos ? ` · ${concedidos} concedidos` : ''}`
+    : 'Ninguno sin gastar';
 
   // Próximo festivo y próximo servicio (el servicio solo si queda menos de 30 días)
   const pf = proximoFestivo(h);
@@ -126,13 +127,13 @@ export function html(): string {
 
   <section class="bloque grid2" aria-label="Asuntos propios y festivos">
     <button class="tarjeta mini-ap" data-a="ir" data-v="permisos">
-      <span class="rot">Asuntos propios</span>
+      <span class="rot">Asuntos propios que te sobran</span>
       <span class="ap-num">${puedo}</span>
       <span class="sub">${esc(apSub)}</span>
     </button>
     <button class="tarjeta mini-fest" data-a="ir" data-v="festivos">
-      <span class="rot">Festivos por pedir</span>
-      <span class="ap-num">${porPedir.length}</span>
+      <span class="rot">Festivos que te sobran</span>
+      <span class="ap-num">${sin.length}</span>
       <span class="sub">${esc(festSub)}</span>
     </button>
   </section>

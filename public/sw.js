@@ -1,6 +1,6 @@
 // Cache de la app para que abra sin cobertura con lo último cargado.
 // Las peticiones a Supabase no pasan por aquí: los datos van por la cola de la app.
-const VERSION = 'cuadrante-v1';
+const VERSION = 'cuadrante-v2';
 const BASE = self.registration.scope;
 
 self.addEventListener('install', e => {
