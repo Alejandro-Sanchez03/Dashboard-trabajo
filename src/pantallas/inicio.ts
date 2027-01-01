@@ -87,7 +87,7 @@ export function html(): string {
   const y = C.anoDe(h);
   const ap = aperturasDe(y);
   const marcados = marcadosAp(y);
-  const puedo = Math.max(0, C.permitidosHasta(h, ap) - marcados.length);
+  const puedo = C.apDisponibles(h, marcados, ap);
   const fAp = ap.filter(x => x > h)[0];
   const finTramo = fAp != null ? C.iso(fAp - 1) : null;
 

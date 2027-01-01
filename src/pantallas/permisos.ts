@@ -11,7 +11,7 @@ export function html(): string {
   const gastados = marcados.filter(n => n < h);
   const pedidos = marcados.filter(n => n >= h);
   const abiertos = C.permitidosHasta(h, ap);
-  const disponibles = Math.max(0, abiertos - marcados.length);
+  const disponibles = C.apDisponibles(h, marcados, ap);
   const inicio = C.desdeIso(M.datos().ajustes.ap_inicio);
 
   const tramos = Array.from({ length: AP_MAX_ANO }, (_, i) => {
