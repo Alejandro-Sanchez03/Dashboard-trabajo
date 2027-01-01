@@ -69,7 +69,12 @@ export function html(): string {
       <span class="sub">${C.corto(pf.n)}, ${pf.n - h === 0 ? 'hoy' : `en ${pf.n - h} días`}</span>
       <span class="chip ${cf === 1 ? 'k1' : cf === 0 ? 'k0' : 'k2'}">${lo}</span></button>`;
   } else {
-    bloqueFest = `<button class="tarjeta" data-a="ir" data-v="festivos"><span class="rot">Próximo festivo</span><strong>Ninguno por delante</strong><span class="sub">Añade los del año siguiente</span></button>`;
+    const guardados = M.datos().festivos
+      .map(x => ({ x, n: C.desdeIso(x.fecha)! }))
+      .filter(v => v.n != null)
+      .sort((p, q) => q.n - p.n);
+    const resumen = guardados.slice(0, 2).map(v => C.corto(v.n)).join(' · ');
+    bloqueFest = `<button class="tarjeta" data-a="ir" data-v="festivos"><span class="rot">Festivos guardados</span><strong>${guardados.length ? guardados.length + (guardados.length === 1 ? ' festivo' : ' festivos') : 'Ninguno'}</strong><span class="sub">${guardados.length ? esc(resumen) : 'Añádelos en Festivos'}</span></button>`;
   }
 
   // Próximo servicio fuera de la base
