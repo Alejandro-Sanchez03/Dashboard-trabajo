@@ -48,6 +48,18 @@ const BASE_DEFECTO = 'Bombero forestal, BIR Cieza';
 export const textoBase = (): string => {
   try { return localStorage.getItem(CLAVE_BASE) || BASE_DEFECTO; } catch { return BASE_DEFECTO; }
 };
+// Festivos trabajados cuya compensación ya se ha usado (se guarda solo en este teléfono).
+const CLAVE_COMP = "cuadrante-bir-cieza:compensados";
+export function compensados(): string[] {
+  try { return JSON.parse(localStorage.getItem(CLAVE_COMP) || "[]"); } catch { return []; }
+}
+export function marcarCompensado(fecha: string, usado: boolean): void {
+  const s = new Set(compensados());
+  if (usado) s.add(fecha); else s.delete(fecha);
+  try { localStorage.setItem(CLAVE_COMP, JSON.stringify([...s])); } catch { /* sin espacio */ }
+  oyentes.forEach(f => f());
+}
+
 export function fijarBase(texto: string): void {
   const v = texto.trim().slice(0, 60) || BASE_DEFECTO;
   try { localStorage.setItem(CLAVE_BASE, v); } catch { /* sin espacio: se queda en memoria */ }

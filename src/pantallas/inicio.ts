@@ -1,7 +1,7 @@
 import * as C from '../calc';
 import * as M from '../modelo';
 import { icono, iconoCodigo } from '../iconos';
-import { esc, hoy, proximoFestivo, proximoServicio, tono, aperturasDe, marcadosAp, mapaFestivos, mapaServicios } from '../ui';
+import { festivosPorCompensar, esc, hoy, proximoFestivo, proximoServicio, tono, aperturasDe, marcadosAp, mapaFestivos, mapaServicios } from '../ui';
 
 /** Sierra con pinos y banda reflectante (solo en la cabecera de Inicio). */
 function sierra(): string {
@@ -126,6 +126,11 @@ export function html(): string {
       <span class="rot">Asuntos propios que puedes gastar ahora</span>
       <span class="ap-num">${puedo}</span>
       <span class="sub">${finTramo ? `Se suma uno más el ${C.corto(fAp!)}. No caducan` : 'Ya tienes los del año'}</span>
+    </button>
+    <button class="tarjeta ancha" data-a="ir" data-v="festivos">
+      <span class="rot">Festivos trabajados por compensar</span>
+      <span class="ap-num">${festivosPorCompensar().length}</span>
+      <span class="sub">${festivosPorCompensar().length ? 'Los puedes pedir como AP cuando quieras' : 'No tienes ninguno pendiente'}</span>
     </button>
   </section>`;
 }

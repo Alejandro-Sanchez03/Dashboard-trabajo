@@ -1,7 +1,7 @@
 import * as C from '../calc';
 import * as M from '../modelo';
 import { icono } from '../iconos';
-import { vista, esc, hoy, festivosDeAno, aperturasDe, marcadosAp, mensajeAviso } from '../ui';
+import { vista, esc, hoy, festivosDeAno, festivosPorCompensar, aperturasDe, marcadosAp, mensajeAviso } from '../ui';
 import { aplicar } from './cuadrante';
 
 const ESTADO = ['Sin marcar', 'Trabajas', 'Libras', 'Libras con AP', 'Vacaciones'];
@@ -55,6 +55,14 @@ export function html(): string {
   const quitar = lista.map(f => `<li class="quita"><span>${C.corto(C.desdeIso(f.fecha)!)}, ${esc(f.nombre)}</span>
       <button class="btn-sec" data-a="quitar-fest" data-v="${esc(f.fecha)}" aria-label="Quitar ${esc(f.nombre)}">Quitar</button></li>`).join('');
 
+  const pend = festivosPorCompensar();
+  const bloquePorComp = `<section class="tarjeta-sec"><h2>Festivos trabajados por compensar</h2>
+    ${pend.length ? `<ul class="lista">${pend.map(f => `<li class="fila"><div class="f-fecha">${C.corto(C.desdeIso(f.fecha)!)}</div>
+      <div class="f-nombre"><strong>${esc(f.nombre)}</strong><span class="sub">Márcalo como AP en el cuadrante del día que elijas</span></div>
+      <div class="f-der"><button class="btn-sec" data-a="comp-hecho" data-v="${esc(f.fecha)}">Ya lo he usado</button></div></li>`).join('')}</ul>`
+      : '<p class="sub">No tienes festivos trabajados pendientes.</p>'}
+  </section>`;
+
   return `
   <section class="pantalla">
     <div class="cab-mes">
@@ -65,6 +73,7 @@ export function html(): string {
       </div>
     </div>
     ${mensajeAviso(vista.aviso)}
+    ${bloquePorComp}
 
     <div class="cifras">
       <div class="cif k1"><b>${trabajo}</b>te toca trabajar</div>
@@ -101,6 +110,10 @@ export function click(t: HTMLElement): boolean {
   if (a === 'pedir-ap') {
     const n = Number(t.dataset.n);
     aplicar([[n, 3]]);
+    return true;
+  }
+  if (a === 'comp-hecho') {
+    M.marcarCompensado(t.dataset.v!, true);
     return true;
   }
   if (a === 'quitar-fest') {

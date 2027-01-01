@@ -71,6 +71,15 @@ export function proximoServicio(h: number): { s: M.Servicio; n: number } | null 
 }
 
 /** Nombre corto de un código para etiquetas. */
+/** Festivos trabajados (día marcado como trabajo) cuya compensación aún no se ha usado, de cualquier año. */
+export function festivosPorCompensar(): M.Festivo[] {
+  const hecho = new Set(M.compensados());
+  return M.datos().festivos
+    .filter(f => !hecho.has(f.fecha))
+    .filter(f => { const n = C.desdeIso(f.fecha); return n != null && M.codigo(n) === 1; })
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
 export const etiqueta = (c: number): string => (c === 0 ? 'Sin marcar' : C.NOMBRE[c as C.Codigo]);
 
 export function tono(c: number): string {
