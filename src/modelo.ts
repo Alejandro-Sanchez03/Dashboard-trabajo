@@ -211,3 +211,21 @@ export function borrarLocal(): void {
   localStorage.removeItem(CLAVE);
   oyentes.forEach(f => f());
 }
+
+// ---- Copia de seguridad ----
+export function crearCopia(): string {
+  return JSON.stringify({ version: 1, exportada: new Date().toISOString(), datos: estado.datos, compensados: compensados(), base: textoBase() }, null, 2);
+}
+/** Sustituye todos los datos de este teléfono por la copia y los encola para subirlos a la nube. */
+export function restaurarCopia(c: { datos: Datos; compensados: string[]; base: string }): void {
+  estado = { datos: c.datos, cola: [], ultima: null };
+  for (const y of Object.keys(c.datos.dias)) encolar({ k: `dias:${y}`, t: 'up', v: { ano: Number(y), dias: c.datos.dias[y] } });
+  for (const f of c.datos.festivos) encolar({ k: `fest:${f.fecha}`, t: 'up', v: f });
+  for (const s of c.datos.servicios) encolar({ k: `serv:${s.id}`, t: 'up', v: s });
+  encolar({ k: 'ajustes', t: 'up', v: c.datos.ajustes });
+  try {
+    localStorage.setItem(CLAVE_BASE, c.base);
+    localStorage.setItem(CLAVE_COMP, JSON.stringify(c.compensados));
+  } catch { /* sin espacio */ }
+  persistir();
+}

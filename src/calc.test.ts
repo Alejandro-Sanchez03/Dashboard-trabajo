@@ -141,3 +141,32 @@ describe('importar datos-2027.json', () => {
     expect(C.validarImportado({ ...bueno, dias: bueno.dias.replace(/^2/, '9') }).ok).toBe(false);
   });
 });
+
+describe('copia de seguridad', () => {
+  const datos = {
+    dias: { 2027: '0'.repeat(365) },
+    festivos: [{ fecha: '2027-05-03', nombre: 'Local', ambito: '' }],
+    servicios: [{ id: 'a1', fecha: '2027-03-29', nombre: 'Jumilla' }],
+    ajustes: { ap_inicio: null, vacaciones: {} },
+  };
+  it('una copia exportada se valida y vuelve con los mismos datos', () => {
+    const texto = JSON.stringify({ version: 1, exportada: '2027-01-01T00:00:00Z', datos, compensados: ['2026-06-09'], base: 'BIR Cieza' });
+    const r = C.validarCopia(JSON.parse(texto));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.copia.datos).toEqual(datos);
+      expect(r.copia.compensados).toEqual(['2026-06-09']);
+      expect(r.copia.base).toBe('BIR Cieza');
+    }
+  });
+  it('rechaza una copia de otra versión o con días mal formados', () => {
+    expect(C.validarCopia({ version: 2, datos, compensados: [] }).ok).toBe(false);
+    const malo = { version: 1, datos: { ...datos, dias: { 2027: '9'.repeat(365) } }, compensados: [] };
+    expect(C.validarCopia(malo).ok).toBe(false);
+  });
+  it('una copia sin brigada se carga con el valor por defecto', () => {
+    const r = C.validarCopia({ version: 1, datos, compensados: [] });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.copia.base).toBe('Bombero forestal, BIR Cieza');
+  });
+});

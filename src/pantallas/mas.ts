@@ -85,6 +85,15 @@ export function html(): string {
     </section>
 
     <section class="tarjeta-sec">
+      <h2>Copia de seguridad</h2>
+      <p class="sub">Guarda todo en un archivo: días, festivos, servicios, compensaciones y brigada. Así no lo pierdes si cambias de móvil.</p>
+      <div class="fila-btns">
+        <button class="btn-sec" data-a="exportar-copia">${icono('subir', 18)} Exportar copia</button>
+        <label class="btn-sec archivo">Restaurar copia<input type="file" accept="application/json,.json" data-c="restaurar"></label>
+      </div>
+    </section>
+
+    <section class="tarjeta-sec">
       <h2>Importar datos-2027.json</h2>
       <p class="sub">Elige el archivo de tu cuadrante. Sustituye los días, festivos y servicios de ese año.</p>
       <label class="btn-sec archivo">${icono('subir', 18)} Elegir archivo<input type="file" accept="application/json,.json" data-c="importar"></label>
@@ -126,8 +135,38 @@ export async function cambio(t: HTMLInputElement): Promise<boolean> {
   return true;
 }
 
+export async function cambioRestaurar(t: HTMLInputElement): Promise<boolean> {
+  if (t.dataset.c !== 'restaurar') return false;
+  const f = t.files?.[0];
+  if (!f) return true;
+  try {
+    const r = C.validarCopia(JSON.parse(await f.text()));
+    if (!r.ok) {
+      vista.aviso = 'No se ha restaurado: ' + r.error;
+    } else if (window.confirm('Esto sustituye todos los datos de este teléfono por la copia. ¿Continuar?')) {
+      M.restaurarCopia(r.copia);
+      vista.aviso = 'Copia restaurada.';
+    }
+  } catch {
+    vista.aviso = 'No se ha podido leer ese archivo.';
+  }
+  t.value = '';
+  return true;
+}
+
+export function exportarCopia(): void {
+  const url = URL.createObjectURL(new Blob([M.crearCopia()], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'cuadrante-copia.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  vista.aviso = 'Copia exportada. Guárdala en Archivos o en tu nube.';
+}
+
 export function click(t: HTMLElement): boolean {
   const a = t.dataset.a;
+  if (a === 'exportar-copia') { exportarCopia(); return true; }
   if (a === 'quitar-serv') { M.quitarServicio(t.dataset.v!); return true; }
   if (a === 'anadir-serv') {
     const fe = (document.getElementById('ns-fecha') as HTMLInputElement).value;

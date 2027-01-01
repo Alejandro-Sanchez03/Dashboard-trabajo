@@ -193,3 +193,35 @@ export function validarImportado(obj: unknown): { ok: true; datos: Importado } |
   }
   return { ok: true, datos: { ano: y, dias: o.dias, festivos: fest, servicios: serv, ajustes: o.ajustes } };
 }
+
+// ---- Copia de seguridad (validación pura; la restauración está en modelo.ts) ----
+import type { Datos as DatosCopia } from './modelo';
+export interface Copia { version: 1; exportada: string; datos: DatosCopia; compensados: string[]; base: string }
+
+export function validarCopia(obj: unknown): { ok: true; copia: Copia } | { ok: false; error: string } {
+  const o = obj as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || o.version !== 1) return { ok: false, error: 'No es una copia de esta app.' };
+  const d = o.datos as Partial<DatosCopia> | undefined;
+  if (!d || typeof d !== 'object') return { ok: false, error: 'Falta "datos".' };
+  if (!d.dias || typeof d.dias !== 'object') return { ok: false, error: 'Faltan los días.' };
+  for (const [y, s] of Object.entries(d.dias)) {
+    const ano = Number(y);
+    if (!Number.isInteger(ano) || typeof s !== 'string' || s.length !== diasDeAno(ano) || !/^[0-4]+$/.test(s)) {
+      return { ok: false, error: 'Los días del año ' + y + ' no son válidos.' };
+    }
+  }
+  if (!Array.isArray(d.festivos) || !Array.isArray(d.servicios)) return { ok: false, error: 'Festivos o servicios no son listas.' };
+  if (!Array.isArray(o.compensados) || o.compensados.some(x => typeof x !== 'string')) return { ok: false, error: 'Las compensaciones no son válidas.' };
+  const aj = d.ajustes ?? { ap_inicio: null, vacaciones: {} };
+  return {
+    ok: true,
+    copia: {
+      version: 1,
+      exportada: typeof o.exportada === 'string' ? o.exportada : '',
+      datos: { dias: d.dias as Record<string, string>, festivos: d.festivos, servicios: d.servicios,
+        ajustes: { ap_inicio: aj.ap_inicio ?? null, vacaciones: aj.vacaciones ?? {} } },
+      compensados: o.compensados as string[],
+      base: typeof o.base === 'string' ? o.base : 'Bombero forestal, BIR Cieza',
+    },
+  };
+}
