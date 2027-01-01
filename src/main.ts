@@ -50,7 +50,7 @@ function textoSituacion(): string {
 
 function htmlLogin(): string {
   return `<section class="login"><div class="login-in">
-    <p class="marca">${icono('pino', 22)} Bombero forestal, BIR Cieza</p>
+    <p class="marca">${icono('pino', 22)} ${esc(M.textoBase())}</p>
     <h1>Mi cuadrante</h1>
     ${pasoLogin === 'correo' ? `
       <p class="sub">Entra con tu correo. Te llega un código de 6 cifras.</p>
@@ -107,6 +107,7 @@ function despachar(t: HTMLElement): void {
     case 'l-enviar': void enviarCodigo(); return;
     case 'l-entrar': void entrarCodigo(); return;
     case 'l-volver': pasoLogin = 'correo'; msgLogin = ''; break;
+    case 'base-guardar': M.fijarBase((document.getElementById('base-in') as HTMLInputElement | null)?.value ?? ''); break;
     default: {
       const ok = ({ inicio: () => PI.click(), cuadrante: () => false, festivos: () => PF.click(t), permisos: () => PP.click(t), mas: () => PM.click(t) } as Record<Ruta, () => unknown>)[r]();
       if (ok === false) return;

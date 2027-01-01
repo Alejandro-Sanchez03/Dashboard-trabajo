@@ -92,7 +92,7 @@ export function html(): string {
     <div class="banda" aria-hidden="true"></div>
     <div class="hero-in">
       <p class="saludo">${saludo()}</p>
-      <p class="marca">${icono('pino', 20)} Bombero forestal, BIR Cieza</p>
+      <p class="marca">${icono('pino', 20)} ${esc(M.textoBase())}</p>
       <h1 id="t-hoy">Mi cuadrante</h1>
       <p class="fecha">${esc(tx)} ${f.d} de ${C.MESES[f.m - 1]} de ${f.y}</p>
     </div>

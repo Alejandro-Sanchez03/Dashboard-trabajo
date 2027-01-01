@@ -42,6 +42,18 @@ export const datos = (): Datos => estado.datos;
 export const cola = (): Op[] => estado.cola;
 export const ultimaSync = (): string | null => estado.ultima;
 
+// Texto de la base que aparece en la cabecera. Es un ajuste de este teléfono (no se sincroniza).
+const CLAVE_BASE = 'cuadrante-bir-cieza:base';
+const BASE_DEFECTO = 'Bombero forestal, BIR Cieza';
+export const textoBase = (): string => {
+  try { return localStorage.getItem(CLAVE_BASE) || BASE_DEFECTO; } catch { return BASE_DEFECTO; }
+};
+export function fijarBase(texto: string): void {
+  const v = texto.trim().slice(0, 60) || BASE_DEFECTO;
+  try { localStorage.setItem(CLAVE_BASE, v); } catch { /* sin espacio: se queda en memoria */ }
+  oyentes.forEach(f => f());
+}
+
 function encolar(op: Op): void {
   estado.cola = estado.cola.filter(o => o.k !== op.k).concat(op);
 }

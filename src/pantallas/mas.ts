@@ -6,6 +6,13 @@ import { vista, esc, serviciosDeAno, mensajeAviso } from '../ui';
 
 export function html(): string {
   const y = vista.ano;
+  const brigada = `
+    <section class="tarjeta-sec">
+      <h2>Tu brigada</h2>
+      <p class="sub">Es el texto de la cabecera. Cámbialo cuando cambies de destino.</p>
+      <label class="campo">Texto<input id="base-in" maxlength="60" value="${esc(M.textoBase())}"></label>
+      <button class="btn-pri" data-a="base-guardar">Guardar</button>
+    </section>`;
   const servs = serviciosDeAno(y);
   const lista = servs.length
     ? `<ul class="lista">${servs.map(s => `<li class="fila">
@@ -44,6 +51,7 @@ export function html(): string {
   <section class="pantalla">
     <h1>Más</h1>
     ${mensajeAviso(vista.aviso)}
+    ${brigada}
 
     <section class="tarjeta-sec">
       <div class="cab-sec"><h2>Servicios fuera de la base</h2>
