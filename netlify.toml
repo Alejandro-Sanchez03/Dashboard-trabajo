@@ -1,0 +1,8 @@
+# Alojamiento gratuito (Netlify). Las claves VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY
+# se ponen en Site configuration > Environment variables, no aquí.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
