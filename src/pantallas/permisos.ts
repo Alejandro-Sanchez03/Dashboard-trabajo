@@ -28,13 +28,13 @@ export function html(): string {
     } else {
       estado = `Se abre el ${C.corto(apertura)}`;
     }
-    const finTxt = i + 1 < ap.length ? `hasta el ${C.corto(ap[i + 1] - 1)}` : 'hasta el 31 de diciembre';
-    return `<li class="tramo ${cls}"><b>${i + 1}</b><div><strong>${estado}</strong><span class="sub">Lo puedes tener ${finTxt}</span></div></li>`;
+    const cuentaDesde = `Cuenta desde el ${C.corto(apertura)}. No caduca: se acumula`;
+    return `<li class="tramo ${cls}"><b>${i + 1}</b><div><strong>${estado}</strong><span class="sub">${cuentaDesde}</span></div></li>`;
   }).join('');
 
   const resumenAp = abiertos === 0
     ? 'Aún no se abre el primero. Se abre el ' + C.corto(ap[0]) + '.'
-    : `Hasta el ${abiertos < AP_MAX_ANO ? C.corto(ap[abiertos] - 1) : '31 de diciembre'} puedes tener ${abiertos === AP_MAX_ANO ? 'los 4' : abiertos + ' en total'}. Llevas ${gastados.length} gastados y ${pedidos.length} pedidos.`;
+    : `Hoy cuentan ${abiertos === AP_MAX_ANO ? 'los 4' : abiertos} en total. Se suma uno cada trimestre y no caducan. Llevas ${gastados.length} gastados y ${pedidos.length} pedidos.`;
 
   const vac = M.datos().ajustes.vacaciones[y];
   const diasVac = C.diasCon(y, M.codigo, 4).length;

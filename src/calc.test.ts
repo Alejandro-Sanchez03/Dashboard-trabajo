@@ -41,7 +41,7 @@ describe('asuntos propios', () => {
     expect(C.iso(ap[0])).toBe('2027-03-15');
     expect(C.iso(ap[1])).toBe('2027-06-15');
   });
-  it('se puede gastar 1 hasta el 31 de marzo, 2 hasta el 30 de junio, etc.', () => {
+  it('se acumulan: 1 desde enero, 2 desde el 1 de abril, 3 desde julio, 4 desde octubre', () => {
     const ap = C.aperturas(2027, null);
     expect(C.permitidosHasta(n(2027, 3, 31), ap)).toBe(1);
     expect(C.permitidosHasta(n(2027, 4, 1), ap)).toBe(2);

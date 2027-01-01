@@ -125,7 +125,7 @@ export function html(): string {
     <button class="tarjeta ancha" data-a="ir" data-v="permisos">
       <span class="rot">Asuntos propios que puedes gastar ahora</span>
       <span class="ap-num">${puedo}</span>
-      <span class="sub">${finTramo ? `Ese saldo vale hasta el ${C.corto(fAp! - 1)}` : 'Estás en el último tramo del año'}${puedo === 0 && fAp != null ? '. El siguiente se abre el ' + C.corto(fAp) : ''}</span>
+      <span class="sub">${finTramo ? `Se suma uno más el ${C.corto(fAp!)}. No caducan` : 'Ya tienes los del año'}</span>
     </button>
   </section>`;
 }
