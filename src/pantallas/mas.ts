@@ -2,7 +2,7 @@ import * as C from '../calc';
 import * as M from '../modelo';
 import * as N from '../nube';
 import { icono } from '../iconos';
-import { vista, esc, serviciosDeAno, mensajeAviso } from '../ui';
+import { vista, esc, serviciosDeAno, mensajeAviso, fechaCorta } from '../ui';
 
 export function html(): string {
   const y = vista.ano;
@@ -16,7 +16,7 @@ export function html(): string {
   const servs = serviciosDeAno(y);
   const lista = servs.length
     ? `<ul class="lista">${servs.map(s => `<li class="fila">
-        <div class="f-fecha">${C.corto(C.desdeIso(s.fecha)!)}</div>
+        <div class="f-fecha">${fechaCorta(C.desdeIso(s.fecha)!)}</div>
         <div class="f-nombre"><strong>${esc(s.nombre)}</strong></div>
         <div class="f-der"><button class="btn-sec" data-a="quitar-serv" data-v="${s.id}" aria-label="Quitar ${esc(s.nombre)}">Quitar</button></div>
       </li>`).join('')}</ul>`
@@ -51,7 +51,6 @@ export function html(): string {
   <section class="pantalla">
     <h1>Más</h1>
     ${mensajeAviso(vista.aviso)}
-    ${brigada}
 
     <section class="tarjeta-sec">
       <div class="cab-sec"><h2>Servicios fuera de la base</h2>
@@ -107,6 +106,7 @@ export function html(): string {
         ${sit.tipo === 'sin-sesion' ? '' : `<button class="btn-sec peligro" data-a="salir">${icono('salir', 18)} Cerrar sesión</button>`}
       </div>` : ''}
     </section>
+    ${brigada}
   </section>`;
 }
 

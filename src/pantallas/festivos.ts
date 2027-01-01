@@ -1,7 +1,7 @@
 import * as C from '../calc';
 import * as M from '../modelo';
 import { icono } from '../iconos';
-import { vista, esc, hoy, festivosDeAno, sinDisfrutar, mensajeAviso } from '../ui';
+import { vista, esc, hoy, festivosDeAno, sinDisfrutar, mensajeAviso, fechaCorta } from '../ui';
 
 const ETIQ_ESTADO: Record<C.EstadoComp, string> = { pendiente: 'Por pedir', solicitado: 'Pedido', concedido: 'Concedido', disfrutado: 'Disfrutado' };
 const SIGUIENTE: Partial<Record<C.EstadoComp, C.EstadoComp>> = { pendiente: 'solicitado', solicitado: 'concedido' };
@@ -22,11 +22,11 @@ export function html(): string {
   const filas = lista.map(f => {
     const n = C.desdeIso(f.fecha)!;
     const r = comp[f.fecha];
-    const marca = r?.dia ? `Compensado el ${C.corto(C.desdeIso(r.dia)!)}` : r ? `Trabajado · ${ETIQ_ESTADO[r.estado]}` : QUE_ES[cod(f)];
+    const marca = r?.dia ? `Compensado el ${fechaCorta(C.desdeIso(r.dia)!)}` : r ? `Trabajado · ${ETIQ_ESTADO[r.estado]}` : QUE_ES[cod(f)];
     const lo = n <= h && cod(f) !== 1 && !r
       ? `<button class="btn-sec" data-a="lo-trabaje" data-v="${esc(f.fecha)}">Lo trabajé</button>` : '';
     return `<li class="fila">
-      <div class="f-fecha">${C.corto(n)}<span class="sub">${C.anoDe(n)}</span></div>
+      <div class="f-fecha">${fechaCorta(n)}</div>
       <div class="f-nombre"><strong>${esc(f.nombre)}</strong><span class="sub">${esc(marca)}</span></div>
       <div class="f-der">${lo}</div></li>`;
   }).join('');
@@ -38,7 +38,7 @@ export function html(): string {
       const sig = SIGUIENTE[p.estado];
       const r = comp[p.fecha];
       return `<li class="fila">
-        <div class="f-fecha">${C.corto(n)}<span class="sub">${C.anoDe(n)}</span></div>
+        <div class="f-fecha">${fechaCorta(n)}</div>
         <div class="f-nombre"><strong>${esc(nombreDe(p.fecha))}</strong><span class="sub">${ETIQ_ESTADO[p.estado]}</span></div>
         <div class="f-der">${sig ? `<button class="btn-sec" data-a="comp-estado" data-v="${esc(p.fecha)}" data-e="${sig}">Marcar ${ETIQ_ESTADO[sig].toLowerCase()}</button>` : ''}${r ? `<button class="btn-sec" data-a="comp-quitar" data-v="${esc(p.fecha)}">Quitar</button>` : ''}</div>
       </li>`;
@@ -47,7 +47,7 @@ export function html(): string {
   </section>`;
 
   const quitar = lista.map(f => `<li class="fila">
-    <div class="f-nombre"><strong>${esc(f.nombre)}</strong><span class="sub">${C.corto(C.desdeIso(f.fecha)!)} ${C.anoDe(C.desdeIso(f.fecha)!)}</span></div>
+    <div class="f-nombre"><strong>${esc(f.nombre)}</strong><span class="sub">${fechaCorta(C.desdeIso(f.fecha)!)}</span></div>
     <div class="f-der"><button class="btn-sec" data-a="quitar-fest" data-v="${esc(f.fecha)}" aria-label="Quitar ${esc(f.nombre)}">Quitar</button></div></li>`).join('');
 
   return `

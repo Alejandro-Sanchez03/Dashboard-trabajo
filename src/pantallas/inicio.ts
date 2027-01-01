@@ -1,7 +1,7 @@
 import * as C from '../calc';
 import * as M from '../modelo';
 import { iconoCodigo } from '../iconos';
-import { esc, hoy, proximoFestivo, proximoServicio, tono, aperturasDe, marcadosAp, mapaFestivos, mapaServicios, sinDisfrutar } from '../ui';
+import { fechaCorta, esc, hoy, proximoFestivo, proximoServicio, tono, aperturasDe, marcadosAp, mapaFestivos, mapaServicios, sinDisfrutar } from '../ui';
 
 const TITULOS = ['Sin marcar', 'Trabajo', 'Libre', 'Asunto propio', 'Vacaciones', 'Festivo compensado'];
 
@@ -35,7 +35,7 @@ export function html(): string {
     sub = p != null ? `Vuelves el ${C.DIAS_SEMANA[C.fecha(p).w]} ${C.fecha(p).d}` : 'Libre';
   } else if (c >= 3) {
     const fin = C.hastaCuando(h, M.codigo);
-    sub = fin === h ? 'Solo hoy' : `Hasta el ${C.corto(fin)}`;
+    sub = fin === h ? 'Solo hoy' : `Hasta el ${fechaCorta(fin)}`;
   }
 
   // Qué toca después del bloque de hoy
@@ -45,7 +45,7 @@ export function html(): string {
   while (k <= h + 400 && M.codigo(k) === c) k++;
   if (k <= h + 400) {
     const sig = M.codigo(k);
-    despues = `Desde el ${C.corto(k)}: ${TITULOS[sig].toLowerCase()}`;
+    despues = `Desde el ${fechaCorta(k)}: ${TITULOS[sig].toLowerCase()}`;
   }
   void fin;
 
@@ -68,14 +68,14 @@ export function html(): string {
   const marcados = marcadosAp(y);
   const puedo = C.apDisponibles(h, marcados, ap);
   const fAp = ap.filter(x => x > h)[0];
-  const apSub = fAp != null ? `Se suma uno el ${C.corto(fAp)}` : 'Ya tienes los del año';
+  const apSub = fAp != null ? `Se suma uno el ${fechaCorta(fAp)}` : 'Ya tienes los del año';
 
   // Festivos por pedir (trabajados, sin pedir todavía)
   const sin = sinDisfrutar();
   const porPedir = sin.filter(x => x.estado === 'pendiente');
   const otros = sin.length - porPedir.length;
   const festSub = porPedir.length
-    ? `Más antiguo: ${C.corto(C.desdeIso(porPedir[0].fecha)!)} ${C.anoDe(C.desdeIso(porPedir[0].fecha)!)}${otros ? ` · ${otros} ya pedidos` : ''}`
+    ? `Más antiguo: ${fechaCorta(C.desdeIso(porPedir[0].fecha)!)}${otros ? ` · ${otros} ya pedidos` : ''}`
     : otros ? `${otros} ya pedidos` : 'Ninguno por pedir';
 
   // Próximo festivo y próximo servicio (el servicio solo si queda menos de 30 días)
@@ -84,12 +84,12 @@ export function html(): string {
     ? `<button class="tarjeta" data-a="ir" data-v="festivos">
         <span class="rot">Próximo festivo</span>
         <strong>${esc(pf.f.nombre)}</strong>
-        <span class="sub">${C.corto(pf.n)} ${C.anoDe(pf.n)}, ${pf.n - h === 0 ? 'hoy' : `en ${pf.n - h} días`}</span>
+        <span class="sub">${fechaCorta(pf.n)}, ${pf.n - h === 0 ? 'hoy' : `en ${pf.n - h} días`}</span>
       </button>`
     : '<button class="tarjeta" data-a="ir" data-v="festivos"><span class="rot">Próximo festivo</span><strong>Ninguno a la vista</strong></button>';
   const ps = proximoServicio(h);
   const bloqueServ = ps && ps.n - h <= 30
-    ? `<button class="tarjeta" data-a="ir" data-v="mas"><span class="rot">Servicio fuera</span><strong>${esc(ps.s.nombre)}</strong><span class="sub">${ps.n === h ? 'Hoy' : C.corto(ps.n) + ', en ' + (ps.n - h) + ' días'}</span></button>`
+    ? `<button class="tarjeta" data-a="ir" data-v="mas"><span class="rot">Servicio fuera</span><strong>${esc(ps.s.nombre)}</strong><span class="sub">${ps.n === h ? 'Hoy' : fechaCorta(ps.n) + ', en ' + (ps.n - h) + ' días'}</span></button>`
     : '';
 
   const mesHoy = C.MESES[f.m - 1];

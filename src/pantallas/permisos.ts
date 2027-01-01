@@ -1,6 +1,6 @@
 import * as C from '../calc';
 import * as M from '../modelo';
-import { vista, esc, hoy, aperturasDe, marcadosAp, mensajeAviso } from '../ui';
+import { vista, esc, hoy, aperturasDe, marcadosAp, mensajeAviso, fechaCorta } from '../ui';
 import { AP_MAX_ANO, AP_CADA_MESES } from '../reglas';
 
 export function html(): string {
@@ -20,20 +20,20 @@ export function html(): string {
     let estado: string;
     let cls = '';
     if (usado != null) {
-      estado = `${usado < h ? 'Gastado' : 'Pedido'} el ${C.corto(usado)}`;
+      estado = `${usado < h ? 'Gastado' : 'Pedido'} el ${fechaCorta(usado)}`;
       cls = 'usado';
     } else if (apertura <= h) {
       estado = 'Disponible';
       cls = 'libre';
     } else {
-      estado = `Se abre el ${C.corto(apertura)}`;
+      estado = `Se abre el ${fechaCorta(apertura)}`;
     }
-    const cuentaDesde = `Cuenta desde el ${C.corto(apertura)}. No caduca: se acumula`;
+    const cuentaDesde = `Cuenta desde el ${fechaCorta(apertura)}. No caduca: se acumula`;
     return `<li class="tramo ${cls}"><b>${i + 1}</b><div><strong>${estado}</strong><span class="sub">${cuentaDesde}</span></div></li>`;
   }).join('');
 
   const resumenAp = abiertos === 0
-    ? 'Aún no se abre el primero. Se abre el ' + C.corto(ap[0]) + '.'
+    ? 'Aún no se abre el primero. Se abre el ' + fechaCorta(ap[0]) + '.'
     : `Hoy cuentan ${abiertos === AP_MAX_ANO ? 'los 4' : abiertos} en total. Se suma uno cada trimestre y no caducan. Llevas ${gastados.length} gastados y ${pedidos.length} pedidos.`;
 
   const vac = M.datos().ajustes.vacaciones[y];
@@ -78,7 +78,7 @@ export function cambio(t: HTMLInputElement): boolean {
     const n = C.desdeIso(t.value);
     if (n == null) { vista.aviso = 'Fecha no válida.'; return true; }
     M.fijarApInicio(t.value);
-    vista.aviso = `Trimestres contados desde el ${C.corto(n)}.`;
+    vista.aviso = `Trimestres contados desde el ${fechaCorta(n)}.`;
     return true;
   }
   if (c === 'vacDias') {

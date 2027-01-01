@@ -77,14 +77,19 @@ function pinta(): void {
   const r = ruta();
   const txt = textoSituacion();
   const cabecera = r === 'inicio' ? '' : `<header class="top2">
-      <button class="atras" data-a="atras">${icono('izq', 20)} Atrás</button>
       <span class="estado-mini ${N.situacionActual().tipo === 'error' ? 'mal' : ''}">${esc(txt)}</span></header>`;
   const estadoInicio = r === 'inicio' && txt ? `<p class="estado-inicio">${esc(txt)}</p>` : '';
   const abiertos = new Set([...app.querySelectorAll<HTMLDetailsElement>('details[open][id]')].map(d => d.id));
+  // Lo que se escribe en los formularios sobrevive al repintado (sincronización, cambios de la nube)
+  const valores = new Map<string, string>();
+  app.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input[id], select[id]').forEach(el => valores.set(el.id, el.value));
+  const foco = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
   app.innerHTML = `${cabecera}${estadoInicio}
     <div class="contenido" id="contenido">${PANTALLAS[r]()}</div>
     ${nav(r)}`;
   app.querySelectorAll<HTMLDetailsElement>('details[id]').forEach(d => { if (abiertos.has(d.id)) d.open = true; });
+  valores.forEach((v, id) => { const el = document.getElementById(id) as HTMLInputElement | null; if (el && el.value !== v) el.value = v; });
+  if (foco) document.getElementById(foco)?.focus();
 }
 
 /** Acciones de botones: navegación y edición del cuadrante. Las de cada pantalla van en su click(). */
@@ -94,9 +99,7 @@ function despachar(t: HTMLElement): void {
   switch (a) {
     case 'ir': location.hash = `#/${t.dataset.v}`; return;
     case 'ir-dia': PC.irADia(Number(t.dataset.n)); location.hash = '#/cuadrante'; break;
-    case 'atras':
-      if (history.length > 1) history.back(); else location.hash = '#/inicio';
-      return;
+    case 'editar': PC.toggleEditar(); break;
     case 'mes': PC.mover(Number(t.dataset.v)); break;
     case 'hoy-mes': PC.irHoy(); break;
     case 'pincel': PC.setPincel(Number(t.dataset.v) as C.Codigo); break;

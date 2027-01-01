@@ -60,30 +60,31 @@ export function html(): string {
   const ejemplos = EJEMPLOS.map(e => `<button class="chip-ej" data-a="ejemplo" data-v="${e.p}">${esc(e.txt)}</button>`).join('');
 
   return `
-  <section class="pantalla">
+  <section class="pantalla ${vista.editando ? 'editando' : 'solo-lectura'}">
     <div class="cab-mes">
       <h1>${esc(mesTitulo(ano, mes))}</h1>
       <div class="nav-mes">
         <button class="ico-btn" data-a="mes" data-v="-1" aria-label="Mes anterior">${icono('izq', 22)}</button>
         <button class="ico-btn" data-a="mes" data-v="1" aria-label="Mes siguiente">${icono('der', 22)}</button>
         <button class="btn-sec" data-a="hoy-mes">Hoy</button>
+        <button class="btn-sec" data-a="editar">${vista.editando ? 'Listo' : 'Editar'}</button>
       </div>
     </div>
 
-    <div class="herrs" role="group" aria-label="Qué pintas al tocar un día">${herramientas}</div>
-    <p class="ayuda">Elige una herramienta y toca los días. Si tocas un día que ya tiene esa marca, la quitas.</p>
-    ${selFest}
+    <div class="herrs edita" role="group" aria-label="Qué pintas al tocar un día">${herramientas}</div>
+    <p class="ayuda edita">Elige una herramienta y toca los días. Si tocas un día que ya tiene esa marca, la quitas.</p>
+    <div class="edita">${selFest}</div>
 
     <div class="cal" role="grid" aria-label="Calendario">${celdas}</div>
     <p class="leyenda"><span class="etq k1">Trabajo</span> <span class="etq k2">Libre</span> <span class="etq k3">AP</span> <span class="etq k4">Vacaciones</span> <span class="etq k5">Festivo comp.</span> <span class="star-l">★</span> festivo · <span class="dot-l"></span> servicio</p>
 
     <div class="resumen-row">
       <p class="resumen" aria-live="polite">${esc(resumen)}</p>
-      <button class="btn-sec" data-a="deshacer" ${vista.pila.length ? '' : 'disabled'}>${icono('deshacer', 18)} Deshacer</button>
+      <button class="btn-sec edita" data-a="deshacer" ${vista.pila.length ? '' : 'disabled'}>${icono('deshacer', 18)} Deshacer</button>
     </div>
     ${mensajeAviso(vista.aviso)}
 
-    <section class="tarjeta-sec" aria-labelledby="t-rell">
+    <section class="tarjeta-sec edita" aria-labelledby="t-rell">
       <h2 id="t-rell">Rellenar varios días</h2>
       <p class="ayuda">Escribe el patrón y se repite entre las dos fechas. T trabajo, L libre, A asunto propio, V vacaciones, F festivo compensado.</p>
       <div class="chips">${ejemplos}</div>
@@ -133,6 +134,7 @@ export function aplicar(pedidos: [number, C.Codigo][]): void {
 }
 
 export function pulsarDia(n: number): void {
+  if (!vista.editando) return;
   const c = M.codigo(n);
   const nuevo: C.Codigo = c === vista.pincel ? 0 : vista.pincel;
   aplicar([[n, nuevo]]);
@@ -178,3 +180,8 @@ export function irADia(n: number): void {
 }
 
 export function setPincel(c: C.Codigo): void { vista.pincel = c; }
+
+export function toggleEditar(): void {
+  vista.editando = !vista.editando;
+  vista.aviso = '';
+}

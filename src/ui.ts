@@ -12,6 +12,8 @@ export const vista = {
   pincel: 1 as C.Codigo,
   /** Festivo que se gasta al marcar F. Vacío = el más antiguo sin gastar. */
   festSel: '',
+  /** Cuadrante: solo lectura hasta pulsar Editar. */
+  editando: false,
   aviso: '',
   pila: [] as C.Cambio[][],
 };
@@ -99,3 +101,6 @@ export const etiquetaCodigo = (c: number): string =>
 export function mensajeAviso(texto: string): string {
   return texto ? `<p class="aviso" role="status">${esc(texto)}</p>` : '';
 }
+
+/** Fecha corta; lleva el año solo si no es el año en curso. */
+export const fechaCorta = (n: number): string => C.corto(n) + (C.anoDe(n) !== C.anoDe(hoy()) ? ' ' + C.anoDe(n) : '');

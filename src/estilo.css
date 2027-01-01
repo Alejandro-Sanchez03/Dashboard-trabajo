@@ -330,3 +330,8 @@ details[open] > summary { margin-bottom: 12px; }
 /* Inicio: tarjetas de AP y festivos con su número grande */
 .mini-ap { background: linear-gradient(160deg, #cfe8ff, #8fc3f0); color: #0b2a45; }
 .mini-fest { background: linear-gradient(160deg, #a8ecd9, #4cc3a0); color: #0b3b2e; }
+
+/* Cuadrante en solo lectura hasta pulsar Editar */
+.solo-lectura .edita { display: none; }
+.mini-ap .rot, .mini-ap .sub, .mini-ap .ap-num { color: #0b2a45; }
+.mini-fest .rot, .mini-fest .sub, .mini-fest .ap-num { color: #0b3b2e; }
