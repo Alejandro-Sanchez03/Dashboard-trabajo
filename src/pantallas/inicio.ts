@@ -1,6 +1,6 @@
 import * as C from '../calc';
 import * as M from '../modelo';
-import { icono, iconoCodigo } from '../iconos';
+import { iconoCodigo } from '../iconos';
 import { festivosPorCompensar, esc, hoy, proximoFestivo, proximoServicio, tono, aperturasDe, marcadosAp, mapaFestivos, mapaServicios } from '../ui';
 
 /** Sierra con pinos y banda reflectante (solo en la cabecera de Inicio). */
@@ -97,7 +97,7 @@ export function html(): string {
     <div class="banda" aria-hidden="true"></div>
     <div class="hero-in">
       <p class="saludo">${saludo()}</p>
-      <p class="marca">${icono('pino', 20)} ${esc(M.textoBase())}</p>
+      <p class="marca"><img class="escudo" src="${import.meta.env.BASE_URL}escudo.png" alt="" width="22" height="22"> ${esc(M.textoBase())}</p>
       <h1 id="t-hoy">Mi cuadrante</h1>
       <p class="fecha">${esc(tx)} ${f.d} de ${C.MESES[f.m - 1]} de ${f.y}</p>
     </div>

@@ -50,7 +50,7 @@ function textoSituacion(): string {
 
 function htmlLogin(): string {
   return `<section class="login"><div class="login-in">
-    <p class="marca">${icono('pino', 22)} ${esc(M.textoBase())}</p>
+    <p class="marca"><img class="escudo" src="${import.meta.env.BASE_URL}escudo.png" alt="" width="22" height="22"> ${esc(M.textoBase())}</p>
     <h1>Mi cuadrante</h1>
     ${pasoLogin === 'correo' ? `
       <p class="sub">Entra con tu correo. Te llega un código de 6 cifras.</p>
