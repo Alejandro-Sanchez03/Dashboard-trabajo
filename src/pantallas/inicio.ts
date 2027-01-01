@@ -135,7 +135,7 @@ export function html(): string {
     <button class="tarjeta ancha" data-a="ir" data-v="festivos">
       <span class="rot">Festivos trabajados por compensar</span>
       <span class="ap-num">${festivosPorCompensar().length}</span>
-      <span class="sub">${festivosPorCompensar().length ? 'Los puedes pedir como AP cuando quieras' : 'No tienes ninguno pendiente'}</span>
+      <span class="sub">${festivosPorCompensar().length ? festivosPorCompensar().map(f => C.corto(C.desdeIso(f.fecha)!)).join(' · ') + ' · los puedes pedir como AP' : 'No tienes ninguno pendiente'}</span>
     </button>
   </section>`;
 }

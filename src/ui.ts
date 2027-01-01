@@ -76,7 +76,7 @@ export function festivosPorCompensar(): M.Festivo[] {
   const hecho = new Set(M.compensados());
   return M.datos().festivos
     .filter(f => !hecho.has(f.fecha))
-    .filter(f => { const n = C.desdeIso(f.fecha); return n != null && M.codigo(n) === 1; })
+    .filter(f => { const n = C.desdeIso(f.fecha); return n != null && M.codigo(n) !== 2; })
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
