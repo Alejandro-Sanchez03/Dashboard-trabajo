@@ -1,51 +1,57 @@
 import * as C from '../calc';
 import * as M from '../modelo';
 import { iconoCodigo } from '../iconos';
-import { sinDisfrutar, esc, hoy, proximoFestivo, proximoServicio, tono, aperturasDe, marcadosAp, mapaFestivos, mapaServicios } from '../ui';
-
-/** Sierra con pinos y banda reflectante (solo en la cabecera de Inicio). */
-function sierra(): string {
-  let pinos = '';
-  for (let x = 4; x < 1200; x += 34) {
-    const alto = 22 + ((x * 7) % 11);
-    const y = 74 + ((x * 3) % 9);
-    pinos += `<path d="M${x} ${y - alto}l11 ${alto}h-22z"/><path d="M${x} ${y - alto + 10}l15 ${alto - 8}h-30z" opacity=".6"/>`;
-  }
-  return `<svg class="sierra" viewBox="0 0 1200 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <path fill="#153a2b" d="M0 112V62L120 30l90 26L350 8l130 52 110-30 140 40L880 14l130 46 90-24 100 34v42z"/>
-  <path fill="#1f5340" d="M0 112V84l160-30 170 34 190-38 180 36 200-34 160 30 140-22v52z"/>
-  <g fill="#0f2c20">${pinos}</g>
-  <path fill="#0f2c20" d="M0 96h1200v16H0z"/></svg>`;
-}
-
-function saludo(): string {
-  const h = Number(new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }).format(new Date()));
-  return h < 7 || h >= 21 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
-}
+import { esc, hoy, proximoFestivo, proximoServicio, tono, aperturasDe, marcadosAp, mapaFestivos, mapaServicios, sinDisfrutar } from '../ui';
 
 const TITULOS = ['Sin marcar', 'Trabajo', 'Libre', 'Asunto propio', 'Vacaciones', 'Festivo compensado'];
+
+/** Días de trabajo seguidos desde n, contando n. */
+function diasDeTrabajo(n: number): number {
+  let k = n, i = 0;
+  while (i++ < 400 && M.codigo(k) === 1) k++;
+  return k - n;
+}
+
+/** Próximo día de trabajo después de n. */
+function proximoTrabajo(n: number): number | null {
+  for (let k = n + 1; k <= n + 400; k++) if (M.codigo(k) === 1) return k;
+  return null;
+}
 
 export function html(): string {
   const h = hoy();
   const c = M.codigo(h);
   const f = C.fecha(h);
-  const tx = C.DIAS_SEMANA[f.w];
+  const y = C.anoDe(h);
+  const sinCuadrante = !M.datos().dias[y];
 
-  // Hasta cuándo, y qué toca después
+  // Texto de Hoy según el día
+  let sub = '';
+  if (c === 1) {
+    const x = diasDeTrabajo(h);
+    sub = `Te quedan ${x} ${x === 1 ? 'día' : 'días'} para librar`;
+  } else if (c === 2) {
+    const p = proximoTrabajo(h);
+    sub = p != null ? `Vuelves el ${C.DIAS_SEMANA[C.fecha(p).w]} ${C.fecha(p).d}` : 'Libre';
+  } else if (c >= 3) {
+    const fin = C.hastaCuando(h, M.codigo);
+    sub = fin === h ? 'Solo hoy' : `Hasta el ${C.corto(fin)}`;
+  }
+
+  // Qué toca después del bloque de hoy
   const fin = C.hastaCuando(h, M.codigo);
   let despues = '';
   let k = h + 1;
   while (k <= h + 400 && M.codigo(k) === c) k++;
   if (k <= h + 400) {
     const sig = M.codigo(k);
-    despues = `Desde el ${C.corto(k)}: ${sig ? TITULOS[sig].toLowerCase() : 'sin marcar'}`;
+    despues = `Desde el ${C.corto(k)}: ${TITULOS[sig].toLowerCase()}`;
   }
-  const hasta = fin === h ? 'Solo hoy' : `Hasta el ${C.corto(fin)}`;
+  void fin;
 
   // Próximos 7 días
   const mf = mapaFestivos(), ms = mapaServicios();
-  const siete = Array.from({ length: 7 }, (_, i) => h + i);
-  const tira = siete.map(n => {
+  const tira = Array.from({ length: 7 }, (_, i) => h + i).map(n => {
     const cf = C.fecha(n);
     const cc = M.codigo(n);
     return `<button class="dia7 ${tono(cc)}${mf.has(n) ? ' f' : ''}" data-a="ir-dia" data-n="${n}" aria-label="${C.DIAS_SEMANA[cf.w]} ${cf.d}, ${TITULOS[cc].toLowerCase()}">
@@ -57,49 +63,41 @@ export function html(): string {
     </button>`;
   }).join('');
 
-  // Próximo festivo
-  const pf = proximoFestivo(h);
-  let bloqueFest = '';
-  if (pf) {
-    const cf = M.codigo(pf.n);
-    const lo = cf === 1 ? 'Te toca trabajar' : cf === 0 ? 'Sin marcar' : 'Lo libras';
-    bloqueFest = `<button class="tarjeta" data-a="ir" data-v="festivos">
-      <span class="rot">Próximo festivo</span>
-      <strong>${esc(pf.f.nombre)}</strong>
-      <span class="sub">${C.corto(pf.n)}, ${pf.n - h === 0 ? 'hoy' : `en ${pf.n - h} días`}</span>
-      <span class="chip ${cf === 1 ? 'k1' : cf === 0 ? 'k0' : 'k2'}">${lo}</span></button>`;
-  } else {
-    const guardados = M.datos().festivos
-      .map(x => ({ x, n: C.desdeIso(x.fecha)! }))
-      .filter(v => v.n != null)
-      .sort((p, q) => q.n - p.n);
-    const resumen = guardados.slice(0, 2).map(v => C.corto(v.n)).join(' · ');
-    bloqueFest = `<button class="tarjeta" data-a="ir" data-v="festivos"><span class="rot">Festivos guardados</span><strong>${guardados.length ? guardados.length + (guardados.length === 1 ? ' festivo' : ' festivos') : 'Ninguno'}</strong><span class="sub">${guardados.length ? esc(resumen) : 'Añádelos en Festivos'}</span></button>`;
-  }
-
-  // Próximo servicio fuera de la base
-  const ps = proximoServicio(h);
-  const bloqueServ = ps
-    ? `<button class="tarjeta" data-a="ir" data-v="mas"><span class="rot">Próximo servicio fuera</span><strong>${esc(ps.s.nombre)}</strong><span class="sub">${ps.n === h ? 'Hoy' : C.corto(ps.n) + ', en ' + (ps.n - h) + ' días'}</span></button>`
-    : `<button class="tarjeta" data-a="ir" data-v="mas"><span class="rot">Próximo servicio fuera</span><strong>Ninguno apuntado</strong><span class="sub">Añádelo en Más</span></button>`;
-
-  // Asuntos propios ahora
-  const y = C.anoDe(h);
+  // Asuntos propios
   const ap = aperturasDe(y);
   const marcados = marcadosAp(y);
   const puedo = C.apDisponibles(h, marcados, ap);
   const fAp = ap.filter(x => x > h)[0];
-  const finTramo = fAp != null ? C.iso(fAp - 1) : null;
+  const apSub = fAp != null ? `Se suma uno el ${C.corto(fAp)}` : 'Ya tienes los del año';
 
+  // Festivos por pedir (trabajados, sin pedir todavía)
+  const sin = sinDisfrutar();
+  const porPedir = sin.filter(x => x.estado === 'pendiente');
+  const otros = sin.length - porPedir.length;
+  const festSub = porPedir.length
+    ? `Más antiguo: ${C.corto(C.desdeIso(porPedir[0].fecha)!)} ${C.anoDe(C.desdeIso(porPedir[0].fecha)!)}${otros ? ` · ${otros} ya pedidos` : ''}`
+    : otros ? `${otros} ya pedidos` : 'Ninguno por pedir';
+
+  // Próximo festivo y próximo servicio (el servicio solo si queda menos de 30 días)
+  const pf = proximoFestivo(h);
+  const bloqueFest = pf
+    ? `<button class="tarjeta" data-a="ir" data-v="festivos">
+        <span class="rot">Próximo festivo</span>
+        <strong>${esc(pf.f.nombre)}</strong>
+        <span class="sub">${C.corto(pf.n)} ${C.anoDe(pf.n)}, ${pf.n - h === 0 ? 'hoy' : `en ${pf.n - h} días`}</span>
+      </button>`
+    : '<button class="tarjeta" data-a="ir" data-v="festivos"><span class="rot">Próximo festivo</span><strong>Ninguno a la vista</strong></button>';
+  const ps = proximoServicio(h);
+  const bloqueServ = ps && ps.n - h <= 30
+    ? `<button class="tarjeta" data-a="ir" data-v="mas"><span class="rot">Servicio fuera</span><strong>${esc(ps.s.nombre)}</strong><span class="sub">${ps.n === h ? 'Hoy' : C.corto(ps.n) + ', en ' + (ps.n - h) + ' días'}</span></button>`
+    : '';
+
+  const mesHoy = C.MESES[f.m - 1];
   return `
-  <section class="hero" aria-labelledby="t-hoy">
-    ${sierra()}
-    <div class="banda" aria-hidden="true"></div>
+  <section class="hero" aria-label="Cabecera">
     <div class="hero-in">
-      <p class="saludo">${saludo()}</p>
       <p class="marca"><img class="escudo" src="${import.meta.env.BASE_URL}escudo.png" alt="" width="22" height="22"> ${esc(M.textoBase())}</p>
-      <h1 id="t-hoy">Mi cuadrante</h1>
-      <p class="fecha">${esc(tx)} ${f.d} de ${C.MESES[f.m - 1]} de ${f.y}</p>
+      <p class="fecha">${esc(C.DIAS_SEMANA[f.w])} ${f.d} de ${mesHoy} de ${f.y}</p>
     </div>
   </section>
 
@@ -108,35 +106,40 @@ export function html(): string {
       <span class="hoy-ico">${iconoCodigo(c, 56)}</span>
       <span class="hoy-txt">
         <span class="hoy-rot">Hoy</span>
-        <span class="hoy-big">${c ? TITULOS[c] : 'Sin marcar'}</span>
-        <span class="hoy-sub">${hasta}</span>
+        <span class="hoy-big">${TITULOS[c]}</span>
+        <span class="hoy-sub">${esc(sub)}</span>
       </span>
     </button>
     ${despues ? `<p class="despues">${esc(despues)}</p>` : ''}
-    ${c === 0 ? '<p class="despues">Toca el día para marcarlo, o pásame el cuadrante.</p>' : ''}
   </section>
+
+  ${sinCuadrante ? `<button class="tarjeta ancha" data-a="ir" data-v="mas">
+    <span class="rot">Aún no tienes el cuadrante de ${y}</span>
+    <strong>Importa tu cuadrante</strong>
+    <span class="sub">Lo tienes en Más, en «Importar datos»</span>
+  </button>` : ''}
 
   <section class="bloque" aria-label="Próximos 7 días">
     <h2>Próximos 7 días</h2>
     <div class="tira">${tira}</div>
   </section>
 
+  <section class="bloque grid2" aria-label="Asuntos propios y festivos">
+    <button class="tarjeta mini-ap" data-a="ir" data-v="permisos">
+      <span class="rot">Asuntos propios</span>
+      <span class="ap-num">${puedo}</span>
+      <span class="sub">${esc(apSub)}</span>
+    </button>
+    <button class="tarjeta mini-fest" data-a="ir" data-v="festivos">
+      <span class="rot">Festivos por pedir</span>
+      <span class="ap-num">${porPedir.length}</span>
+      <span class="sub">${esc(festSub)}</span>
+    </button>
+  </section>
+
   <section class="bloque grid2" aria-label="Próximos">
     ${bloqueFest}
     ${bloqueServ}
-  </section>
-
-  <section class="bloque" aria-label="Asuntos propios">
-    <button class="tarjeta ancha" data-a="ir" data-v="permisos">
-      <span class="rot">Asuntos propios que puedes gastar ahora</span>
-      <span class="ap-num">${puedo}</span>
-      <span class="sub">${finTramo ? `Se suma uno más el ${C.corto(fAp!)}. No caducan` : 'Ya tienes los del año'}</span>
-    </button>
-    <button class="tarjeta ancha" data-a="ir" data-v="festivos">
-      <span class="rot">Festivos por disfrutar</span>
-      <span class="ap-num">${sinDisfrutar().length}</span>
-      <span class="sub">${sinDisfrutar().length ? sinDisfrutar().map(f => C.corto(C.desdeIso(f.fecha)!)).join(' · ') + '' : 'No tienes ninguno pendiente'}</span>
-    </button>
   </section>`;
 }
 

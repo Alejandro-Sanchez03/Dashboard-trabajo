@@ -326,3 +326,7 @@ details[open] > summary { margin-bottom: 12px; }
 .chip.k5 { background: #a8ecd9; color: #0b3b2e; }
 .cif.k5 { color: #4cc3a0; background: linear-gradient(160deg, rgba(76, 195, 160, .2), rgba(76, 195, 160, .05)); }
 .hoy-card.k5 .hoy-ico { background: rgba(255, 255, 255, .35); }
+
+/* Inicio: tarjetas de AP y festivos con su número grande */
+.mini-ap { background: linear-gradient(160deg, #cfe8ff, #8fc3f0); color: #0b2a45; }
+.mini-fest { background: linear-gradient(160deg, #a8ecd9, #4cc3a0); color: #0b3b2e; }
