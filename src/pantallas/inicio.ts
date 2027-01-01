@@ -1,7 +1,7 @@
 import * as C from '../calc';
 import * as M from '../modelo';
 import { iconoCodigo } from '../iconos';
-import { festivosPorCompensar, esc, hoy, proximoFestivo, proximoServicio, tono, aperturasDe, marcadosAp, mapaFestivos, mapaServicios } from '../ui';
+import { sinDisfrutar, esc, hoy, proximoFestivo, proximoServicio, tono, aperturasDe, marcadosAp, mapaFestivos, mapaServicios } from '../ui';
 
 /** Sierra con pinos y banda reflectante (solo en la cabecera de Inicio). */
 function sierra(): string {
@@ -23,7 +23,7 @@ function saludo(): string {
   return h < 7 || h >= 21 ? 'Buenas noches' : h < 13 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches';
 }
 
-const TITULOS = ['Sin marcar', 'Trabajo', 'Libre', 'Asunto propio', 'Vacaciones'];
+const TITULOS = ['Sin marcar', 'Trabajo', 'Libre', 'Asunto propio', 'Vacaciones', 'Festivo compensado'];
 
 export function html(): string {
   const h = hoy();
@@ -133,9 +133,9 @@ export function html(): string {
       <span class="sub">${finTramo ? `Se suma uno más el ${C.corto(fAp!)}. No caducan` : 'Ya tienes los del año'}</span>
     </button>
     <button class="tarjeta ancha" data-a="ir" data-v="festivos">
-      <span class="rot">Festivos trabajados por compensar</span>
-      <span class="ap-num">${festivosPorCompensar().length}</span>
-      <span class="sub">${festivosPorCompensar().length ? festivosPorCompensar().map(f => C.corto(C.desdeIso(f.fecha)!)).join(' · ') + ' · los puedes pedir como AP' : 'No tienes ninguno pendiente'}</span>
+      <span class="rot">Festivos por disfrutar</span>
+      <span class="ap-num">${sinDisfrutar().length}</span>
+      <span class="sub">${sinDisfrutar().length ? sinDisfrutar().map(f => C.corto(C.desdeIso(f.fecha)!)).join(' · ') + '' : 'No tienes ninguno pendiente'}</span>
     </button>
   </section>`;
 }

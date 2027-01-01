@@ -5,13 +5,15 @@ import { icono } from './iconos';
 
 export const hoy = (): number => C.hoyMadrid();
 
-/** Estado de vista compartido: año y mes que se ven, y la herramienta del cuadrante. */
+/** Estado de vista compartido: año y mes que se ven, herramienta del cuadrante, festivo elegido y avisos. */
 export const vista = {
   ano: C.anoDe(C.hoyMadrid()),
   mes: C.fecha(C.hoyMadrid()).m,
   pincel: 1 as C.Codigo,
+  /** Festivo que se gasta al marcar F. Vacío = el más antiguo sin gastar. */
+  festSel: '',
   aviso: '',
-  pila: [] as [number, C.Codigo][][],
+  pila: [] as C.Cambio[][],
 };
 
 export const esc = (s: unknown): string =>
@@ -20,6 +22,10 @@ export const esc = (s: unknown): string =>
 export const apInicio = (): number | null => C.desdeIso(M.datos().ajustes.ap_inicio);
 export const aperturasDe = (y: number): number[] => C.aperturas(y, apInicio());
 export const marcadosAp = (y: number): number[] => C.diasCon(y, M.codigo, 3);
+
+/** Festivos trabajados y aún sin gastar, de cualquier año, del más antiguo al más nuevo. */
+export const sinDisfrutar = (): { fecha: string; estado: C.EstadoComp }[] =>
+  C.festivosSinDisfrutar(M.datos().festivos, hoy(), M.codigo, M.datos().comp);
 
 export function mapaFestivos(): Map<number, M.Festivo> {
   const m = new Map<number, M.Festivo>();
@@ -70,20 +76,10 @@ export function proximoServicio(h: number): { s: M.Servicio; n: number } | null 
   return lista[0] ?? null;
 }
 
-/** Nombre corto de un código para etiquetas. */
-/** Festivos trabajados (día marcado como trabajo) cuya compensación aún no se ha usado, de cualquier año. */
-export function festivosPorCompensar(): M.Festivo[] {
-  const hecho = new Set(M.compensados());
-  return M.datos().festivos
-    .filter(f => !hecho.has(f.fecha))
-    .filter(f => { const n = C.desdeIso(f.fecha); return n != null && M.codigo(n) !== 2; })
-    .sort((a, b) => a.fecha.localeCompare(b.fecha));
-}
-
 export const etiqueta = (c: number): string => (c === 0 ? 'Sin marcar' : C.NOMBRE[c as C.Codigo]);
 
 export function tono(c: number): string {
-  return ['k0', 'k1', 'k2', 'k3', 'k4'][c] ?? 'k0';
+  return ['k0', 'k1', 'k2', 'k3', 'k4', 'k5'][c] ?? 'k0';
 }
 
 /** Un día del mes como botón. Los días fuera del mes no se muestran. */
@@ -98,7 +94,7 @@ export function celdaDia(n: number, mapaF: Map<number, M.Festivo>, mapaS: Map<nu
 }
 
 export const etiquetaCodigo = (c: number): string =>
-  `<span class="etq ${tono(c)}">${icono(['sin', 'trabajo', 'libre', 'ap', 'vac'][c] ?? 'sin', 16)}${esc(etiqueta(c))}</span>`;
+  `<span class="etq ${tono(c)}">${icono(['sin', 'trabajo', 'libre', 'ap', 'vac', 'libre'][c] ?? 'sin', 16)}${esc(etiqueta(c))}</span>`;
 
 export function mensajeAviso(texto: string): string {
   return texto ? `<p class="aviso" role="status">${esc(texto)}</p>` : '';

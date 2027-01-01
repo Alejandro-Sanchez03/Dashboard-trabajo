@@ -154,7 +154,7 @@ describe('copia de seguridad', () => {
     const r = C.validarCopia(JSON.parse(texto));
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.copia.datos).toEqual(datos);
+      expect(r.copia.datos).toEqual({ ...datos, comp: {} });
       expect(r.copia.compensados).toEqual(['2026-06-09']);
       expect(r.copia.base).toBe('BIR Cieza');
     }
@@ -168,5 +168,58 @@ describe('copia de seguridad', () => {
     const r = C.validarCopia({ version: 1, datos, compensados: [] });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.copia.base).toBe('Bombero forestal, BIR Cieza');
+  });
+});
+
+describe('festivos compensados (código 5)', () => {
+  const n = (m: number, d: number) => C.num(2027, m, d);
+  it('un festivo futuro no cuenta aunque el día esté marcado', () => {
+    const dias = () => 1 as C.Codigo;
+    expect(C.festivosSinDisfrutar([{ fecha: '2027-06-09' }], n(1, 1), dias, {})).toEqual([]);
+  });
+  it('cuenta un festivo pasado trabajado, y no uno libre sin confirmar', () => {
+    const dias = (x: number) => (x === n(1, 6) ? 1 : 2) as C.Codigo;
+    const r = C.festivosSinDisfrutar([{ fecha: '2027-01-06' }, { fecha: '2027-03-19' }], n(6, 1), dias, {});
+    expect(r.map(x => x.fecha)).toEqual(['2027-01-06']);
+  });
+  it('cuenta un festivo que confirmaste a mano aunque el día sea libre', () => {
+    const dias = () => 2 as C.Codigo;
+    const comp = { '2027-03-19': { estado: 'pendiente' as const, dia: null } };
+    expect(C.festivosSinDisfrutar([{ fecha: '2027-03-19' }], n(6, 1), dias, comp).map(x => x.estado)).toEqual(['pendiente']);
+  });
+  it('un festivo ya gastado no cuenta; al quitar su día vuelve a contar', () => {
+    const dias = () => 1 as C.Codigo;
+    const gastado = { '2027-01-06': { estado: 'disfrutado' as const, dia: '2027-05-03' } };
+    expect(C.festivosSinDisfrutar([{ fecha: '2027-01-06' }], n(6, 1), dias, gastado)).toEqual([]);
+    const libre = { '2027-01-06': { estado: 'pendiente' as const, dia: null } };
+    expect(C.festivosSinDisfrutar([{ fecha: '2027-01-06' }], n(6, 1), dias, libre)).toHaveLength(1);
+  });
+  it('el festivo compensado no cuenta como asunto propio y no corta la racha', () => {
+    const dias = (x: number) => (x === n(3, 10) ? 5 : x === n(3, 9) || x === n(3, 11) ? 2 : 1) as C.Codigo;
+    expect(C.diasCon(2027, dias, 3)).toEqual([]);
+    expect(C.racha(n(3, 10), dias).d).toBe(3);
+  });
+  it('el patrón F marca festivos compensados', () => {
+    const r = C.interpretaPatron('TF', n(1, 1), n(1, 2));
+    expect(r.ok && r.celdas.map(x => x.c)).toEqual([1, 5]);
+  });
+  it('en el widget el código 5 se dibuja como libre', () => {
+    const s = '5' + '0'.repeat(364);
+    expect(C.descodificar(C.codificar(2027, s))!.dias[0]).toBe('2');
+  });
+  it('la copia acepta el código 5', () => {
+    const dias = '5' + '0'.repeat(364);
+    expect(C.validarCopia({ version: 1, datos: { dias: { 2027: dias }, festivos: [], servicios: [] }, compensados: [] }).ok).toBe(true);
+  });
+  it('las compensaciones antiguas pasan a disfrutadas sin pisar las nuevas', () => {
+    const r = C.fusionarLegacy({ '2026-06-09': { estado: 'pendiente', dia: null } }, ['2026-06-09', '2026-08-15']);
+    expect(r['2026-06-09'].estado).toBe('pendiente');
+    expect(r['2026-08-15']).toEqual({ estado: 'disfrutado', dia: null });
+  });
+  it('un AP de diciembre no quita el disponible del 1 de enero', () => {
+    expect(C.apDisponibles(n(1, 1), [n(12, 20)], C.aperturas(2027, null))).toBe(1);
+  });
+  it('un AP futuro no resta hoy si otro se abre antes', () => {
+    expect(C.apDisponibles(n(1, 15), [n(4, 10)], C.aperturas(2027, null))).toBe(1);
   });
 });

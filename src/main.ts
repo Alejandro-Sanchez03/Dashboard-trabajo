@@ -159,6 +159,7 @@ document.addEventListener('change', async e => {
   if (!t.dataset?.c) return;
   if (t.dataset.c === 'importar') { await PM.cambio(t); pinta(); return; }
   if (t.dataset.c === 'restaurar') { await PM.cambioRestaurar(t); pinta(); return; }
+  if (t.dataset.c === 'festSel') { PC.elegirFest(t.value); pinta(); return; }
   if (PP.cambio(t)) pinta();
 });
 

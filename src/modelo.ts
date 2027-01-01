@@ -1,6 +1,6 @@
 // Datos del cuadrante. Todo se guarda en el teléfono (localStorage) y, si hay conexión,
 // se envía a Supabase. Lo pendiente queda en "cola" hasta que se pueda enviar.
-import { num, anoDe, diasDeAno, type Codigo } from './calc';
+import { num, anoDe, diasDeAno, iso, fusionarLegacy, type Codigo, type CompRegistro, type Cambio } from './calc';
 
 export interface Festivo { fecha: string; nombre: string; ambito: string }
 export interface Servicio { id: string; fecha: string; nombre: string }
@@ -10,23 +10,36 @@ export interface Datos {
   festivos: Festivo[];
   servicios: Servicio[];
   ajustes: Ajustes;
+  /** Festivos trabajados y su compensación, por fecha del festivo. */
+  comp: Record<string, CompRegistro>;
 }
-/** k: 'dias:2027' | 'fest:2027-05-03' | 'serv:<uuid>' | 'ajustes'. Un solo envío pendiente por clave. */
+/** k: 'dias:2027' | 'fest:2027-05-03' | 'serv:<uuid>' | 'ajustes' | 'comp:2026-06-09'. Un solo envío pendiente por clave. */
 export interface Op { k: string; t: 'up' | 'del'; v?: unknown }
-interface Guardado { datos: Datos; cola: Op[]; ultima: string | null }
+interface Guardado { datos: Datos; cola: Op[]; ultima: string | null; migradoComp?: boolean }
 
+// Claves de localStorage. No cambiarlas sin migración: ahí están los datos de los usuarios.
 const CLAVE = 'cuadrante-bir-cieza:v1';
-const vacio = (): Datos => ({ dias: {}, festivos: [], servicios: [], ajustes: { ap_inicio: null, vacaciones: {} } });
+const CLAVE_BASE = 'cuadrante-bir-cieza:base';
+const CLAVE_COMP = 'cuadrante-bir-cieza:compensados';
+const BASE_DEFECTO = 'Bombero forestal, BIR Cieza';
+const vacio = (): Datos => ({ dias: {}, festivos: [], servicios: [], ajustes: { ap_inicio: null, vacaciones: {} }, comp: {} });
+
+/** Festivos usados según la versión anterior. Solo se leen, para pasarlos una vez al formato nuevo. */
+function compensadosAntiguos(): string[] {
+  try { return JSON.parse(localStorage.getItem(CLAVE_COMP) || '[]') as string[]; } catch { return []; }
+}
 
 function cargar(): Guardado {
   try {
     const raw = localStorage.getItem(CLAVE);
     if (raw) {
       const g = JSON.parse(raw) as Partial<Guardado>;
-      return { datos: { ...vacio(), ...g.datos }, cola: g.cola ?? [], ultima: g.ultima ?? null };
+      const datos = { ...vacio(), ...g.datos };
+      if (!g.migradoComp) datos.comp = fusionarLegacy(datos.comp ?? {}, compensadosAntiguos());
+      return { datos, cola: g.cola ?? [], ultima: g.ultima ?? null, migradoComp: true };
     }
   } catch { /* dato dañado: empezamos limpio y la nube lo repone */ }
-  return { datos: vacio(), cola: [], ultima: null };
+  return { datos: vacio(), cola: [], ultima: null, migradoComp: true };
 }
 
 let estado: Guardado = cargar();
@@ -43,23 +56,9 @@ export const cola = (): Op[] => estado.cola;
 export const ultimaSync = (): string | null => estado.ultima;
 
 // Texto de la base que aparece en la cabecera. Es un ajuste de este teléfono (no se sincroniza).
-const CLAVE_BASE = 'cuadrante-bir-cieza:base';
-const BASE_DEFECTO = 'Bombero forestal, BIR Cieza';
 export const textoBase = (): string => {
   try { return localStorage.getItem(CLAVE_BASE) || BASE_DEFECTO; } catch { return BASE_DEFECTO; }
 };
-// Festivos trabajados cuya compensación ya se ha usado (se guarda solo en este teléfono).
-const CLAVE_COMP = "cuadrante-bir-cieza:compensados";
-export function compensados(): string[] {
-  try { return JSON.parse(localStorage.getItem(CLAVE_COMP) || "[]"); } catch { return []; }
-}
-export function marcarCompensado(fecha: string, usado: boolean): void {
-  const s = new Set(compensados());
-  if (usado) s.add(fecha); else s.delete(fecha);
-  try { localStorage.setItem(CLAVE_COMP, JSON.stringify([...s])); } catch { /* sin espacio */ }
-  oyentes.forEach(f => f());
-}
-
 export function fijarBase(texto: string): void {
   const v = texto.trim().slice(0, 60) || BASE_DEFECTO;
   try { localStorage.setItem(CLAVE_BASE, v); } catch { /* sin espacio: se queda en memoria */ }
@@ -92,16 +91,43 @@ export function codigo(n: number): Codigo {
   return c && c !== '0' ? (+c as Codigo) : 0;
 }
 
-/** Cambia días. Devuelve los valores anteriores para poder deshacer. */
-export function fijarDias(cambios: [number, Codigo][]): [number, Codigo][] {
-  const previos: [number, Codigo][] = [];
+/** Festivo que se gasta el día n (si ese día es un festivo compensado). */
+export function festivoDeDia(n: number): string | undefined {
+  const f = iso(n);
+  return Object.keys(estado.datos.comp).find(k => estado.datos.comp[k].dia === f);
+}
+
+function encolarComp(f: string): void {
+  const r = estado.datos.comp[f];
+  encolar(r ? { k: `comp:${f}`, t: 'up', v: { fecha: f, estado: r.estado, dia: r.dia } } : { k: `comp:${f}`, t: 'del' });
+}
+
+/** El festivo vuelve a estar pendiente (pasa cuando se borra o cambia su día compensado). */
+function liberarFestivo(f: string): void {
+  estado.datos.comp = { ...estado.datos.comp, [f]: { estado: 'pendiente', dia: null } };
+  encolarComp(f);
+}
+
+/**
+ * Cambia días. Cada cambio es [día, código, festivo]; el festivo solo cuenta con el código 5.
+ * Si un día compensado deja de serlo, su festivo vuelve a estar pendiente.
+ * Devuelve lo anterior para poder deshacer.
+ */
+export function fijarDias(cambios: Cambio[]): Cambio[] {
+  const previos: Cambio[] = [];
   const tocados = new Set<number>();
-  for (const [n, c] of cambios) {
+  for (const [n, c, f] of cambios) {
     const y = anoDe(n);
     const len = diasDeAno(y);
     const s = (estado.datos.dias[y] ?? '').padEnd(len, '0');
     const i = n - inicioAno(y);
-    previos.push([n, codigo(n)]);
+    const antes = festivoDeDia(n);
+    previos.push([n, codigo(n), antes]);
+    if (antes && (c !== 5 || antes !== f)) liberarFestivo(antes);
+    if (c === 5 && f) {
+      estado.datos.comp = { ...estado.datos.comp, [f]: { estado: 'disfrutado', dia: iso(n) } };
+      encolarComp(f);
+    }
     estado.datos.dias[y] = s.slice(0, i) + String(c) + s.slice(i + 1);
     tocados.add(y);
   }
@@ -120,6 +146,16 @@ export function fijarFestivo(f: Festivo): void {
 export function quitarFestivo(fecha: string): void {
   estado.datos.festivos = estado.datos.festivos.filter(x => x.fecha !== fecha);
   encolar({ k: `fest:${fecha}`, t: 'del' });
+  if (estado.datos.comp[fecha]) fijarComp(fecha, null);
+  else persistir();
+}
+
+/** Cambia la compensación de un festivo. Con null deja de contar (no se ha trabajado o ya se quitó). */
+export function fijarComp(f: string, r: CompRegistro | null): void {
+  const c = { ...estado.datos.comp };
+  if (r) c[f] = r; else delete c[f];
+  estado.datos.comp = c;
+  encolarComp(f);
   persistir();
 }
 
@@ -202,30 +238,36 @@ export function aplicarNube(n: Datos): void {
     ...d.servicios.filter(s => pend.has(`serv:${s.id}`)),
   ];
   const ajustes = pend.has('ajustes') ? d.ajustes : n.ajustes;
-  estado.datos = { dias, festivos, servicios, ajustes };
+  const comp: Record<string, CompRegistro> = { ...(n.comp ?? {}) };
+  for (const k of pend) {
+    if (!k.startsWith('comp:')) continue;
+    const f = k.slice(5);
+    if (d.comp[f]) comp[f] = d.comp[f]; else delete comp[f];
+  }
+  estado.datos = { dias, festivos, servicios, ajustes, comp };
   persistir();
 }
 
 export function borrarLocal(): void {
-  estado = { datos: vacio(), cola: [], ultima: null };
+  estado = { datos: vacio(), cola: [], ultima: null, migradoComp: true };
   localStorage.removeItem(CLAVE);
   oyentes.forEach(f => f());
 }
 
 // ---- Copia de seguridad ----
 export function crearCopia(): string {
-  return JSON.stringify({ version: 1, exportada: new Date().toISOString(), datos: estado.datos, compensados: compensados(), base: textoBase() }, null, 2);
+  return JSON.stringify({ version: 1, exportada: new Date().toISOString(), datos: estado.datos, compensados: [], base: textoBase() }, null, 2);
 }
 /** Sustituye todos los datos de este teléfono por la copia y los encola para subirlos a la nube. */
 export function restaurarCopia(c: { datos: Datos; compensados: string[]; base: string }): void {
-  estado = { datos: c.datos, cola: [], ultima: null };
-  for (const y of Object.keys(c.datos.dias)) encolar({ k: `dias:${y}`, t: 'up', v: { ano: Number(y), dias: c.datos.dias[y] } });
-  for (const f of c.datos.festivos) encolar({ k: `fest:${f.fecha}`, t: 'up', v: f });
-  for (const s of c.datos.servicios) encolar({ k: `serv:${s.id}`, t: 'up', v: s });
-  encolar({ k: 'ajustes', t: 'up', v: c.datos.ajustes });
-  try {
-    localStorage.setItem(CLAVE_BASE, c.base);
-    localStorage.setItem(CLAVE_COMP, JSON.stringify(c.compensados));
-  } catch { /* sin espacio */ }
+  const comp = fusionarLegacy({ ...(c.datos.comp ?? {}) }, c.compensados);
+  const datos: Datos = { ...c.datos, comp };
+  estado = { datos, cola: [], ultima: null, migradoComp: true };
+  for (const y of Object.keys(datos.dias)) encolar({ k: `dias:${y}`, t: 'up', v: { ano: Number(y), dias: datos.dias[y] } });
+  for (const f of datos.festivos) encolar({ k: `fest:${f.fecha}`, t: 'up', v: f });
+  for (const s of datos.servicios) encolar({ k: `serv:${s.id}`, t: 'up', v: s });
+  for (const f of Object.keys(comp)) encolarComp(f);
+  encolar({ k: 'ajustes', t: 'up', v: datos.ajustes });
+  try { localStorage.setItem(CLAVE_BASE, c.base); } catch { /* sin espacio */ }
   persistir();
 }

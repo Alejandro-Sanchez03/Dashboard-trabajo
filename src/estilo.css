@@ -319,3 +319,10 @@ details[open] > summary { margin-bottom: 12px; }
 .login h1 { font-size: 46px; margin: 8px 0 2px; }
 .login .btn-pri, .login .btn-sec { margin-top: 10px; }
 .saludo { font-size: 15px; color: #d6ebdf; font-weight: 600; opacity: .9; }
+
+/* Festivo compensado (código 5): verde menta, con texto oscuro */
+.dia.k5, .herr.k5, .dia7.k5, .etq.k5, .hoy-card.k5 { background: linear-gradient(180deg, #a8ecd9, #4cc3a0); color: #0b3b2e; }
+.dia7.k5 .dn, .dia7.k5 .dl { color: #0b3b2e; opacity: .85; }
+.chip.k5 { background: #a8ecd9; color: #0b3b2e; }
+.cif.k5 { color: #4cc3a0; background: linear-gradient(160deg, rgba(76, 195, 160, .2), rgba(76, 195, 160, .05)); }
+.hoy-card.k5 .hoy-ico { background: rgba(255, 255, 255, .35); }

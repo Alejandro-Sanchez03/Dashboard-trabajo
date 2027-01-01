@@ -2,14 +2,14 @@
 import { AP_CADA_MESES, AP_MAX_ANO, AP_INICIO_DEFECTO, PATRON_MAX_DIAS, HASTA_MAX_DIAS } from './reglas';
 
 export const DIA_MS = 864e5;
-/** 0 sin marcar · 1 trabajo · 2 libre · 3 asunto propio · 4 vacaciones */
-export type Codigo = 0 | 1 | 2 | 3 | 4;
+/** 0 sin marcar · 1 trabajo · 2 libre · 3 asunto propio · 4 vacaciones · 5 festivo compensado */
+export type Codigo = 0 | 1 | 2 | 3 | 4 | 5;
 export type DiaDe = (n: number) => Codigo;
 
 export const NOMBRE: Record<Codigo, string> = {
-  0: 'Sin marcar', 1: 'Trabajo', 2: 'Libre', 3: 'Asunto propio', 4: 'Vacaciones',
+  0: 'Sin marcar', 1: 'Trabajo', 2: 'Libre', 3: 'Asunto propio', 4: 'Vacaciones', 5: 'Festivo compensado',
 };
-export const LETRA: Record<number, string> = { 1: 'T', 2: 'L', 3: 'A', 4: 'V' };
+export const LETRA: Record<number, string> = { 1: 'T', 2: 'L', 3: 'A', 4: 'V', 5: 'F' };
 export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
   'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 /** Semana desde el lunes. */
@@ -94,9 +94,18 @@ export function apValido(n: number, otros: number[], ap: number[]): { ok: boolea
   return { ok: true };
 }
 
-/** Asuntos propios que puedes gastar hoy: abiertos hasta hoy menos los ya marcados en el año. */
+/**
+ * Asuntos propios que puedes gastar hoy. Un AP marcado para más adelante solo resta hoy
+ * si en esa fecha no llega: se miran las fechas clave (aperturas y marcas futuras).
+ */
 export function apDisponibles(hoy: number, marcados: number[], ap: number[]): number {
-  return Math.max(0, permitidosHasta(hoy, ap) - marcados.length);
+  const puntos = [hoy, ...ap.filter(x => x > hoy), ...marcados.filter(x => x > hoy)];
+  let libre = Infinity;
+  for (const t of puntos) {
+    const marcadosHasta = marcados.filter(m => m <= t).length;
+    libre = Math.min(libre, permitidosHasta(t, ap) - marcadosHasta);
+  }
+  return libre === Infinity ? 0 : Math.max(0, libre);
 }
 
 /** Bloque de días no-trabajo (libre, AP o vacaciones) alrededor de n, contando n. */
@@ -122,11 +131,11 @@ export type Patron = { ok: true; celdas: { n: number; c: Codigo }[] } | { ok: fa
 export function interpretaPatron(texto: string, desde: number | null, hasta: number | null): Patron {
   const s = texto.toUpperCase().replace(/[\s,.\-]/g, '');
   if (!s) return { ok: false, error: 'Escribe un patrón, por ejemplo TTTTTLLL.' };
-  if (!/^[TLAV]+$/.test(s)) return { ok: false, error: 'Usa solo las letras T, L, A y V.' };
+  if (!/^[TLAVF]+$/.test(s)) return { ok: false, error: 'Usa solo las letras T, L, A, V y F.' };
   if (desde == null || hasta == null) return { ok: false, error: 'Elige las dos fechas.' };
   if (hasta < desde) return { ok: false, error: 'La segunda fecha va después de la primera.' };
   if (hasta - desde > PATRON_MAX_DIAS) return { ok: false, error: `Como mucho ${PATRON_MAX_DIAS} días de una vez.` };
-  const mapa: Record<string, Codigo> = { T: 1, L: 2, A: 3, V: 4 };
+  const mapa: Record<string, Codigo> = { T: 1, L: 2, A: 3, V: 4, F: 5 };
   const celdas: { n: number; c: Codigo }[] = [];
   for (let n = desde, i = 0; n <= hasta; n++, i++) celdas.push({ n, c: mapa[s[i % s.length]] });
   return { ok: true, celdas };
@@ -137,7 +146,7 @@ const BASE = 0x4e00;
 const TOTAL_DIAS_CODIGO = 368;
 
 export function codificar(y: number, dias: string): string {
-  const s = (dias ?? '').replace(/[^0-4]/g, '0').padEnd(TOTAL_DIAS_CODIGO, '0').slice(0, TOTAL_DIAS_CODIGO);
+  const s = (dias ?? '').replace(/5/g, '2').replace(/[^0-4]/g, '0').padEnd(TOTAL_DIAS_CODIGO, '0').slice(0, TOTAL_DIAS_CODIGO);
   let out = String.fromCodePoint(BASE + (y - 2020));
   for (let i = 0; i < TOTAL_DIAS_CODIGO; i += 4) {
     const v = (+s[i]) * 125 + (+s[i + 1]) * 25 + (+s[i + 2]) * 5 + (+s[i + 3]);
@@ -177,8 +186,8 @@ export function validarImportado(obj: unknown): { ok: true; datos: Importado } |
   if (!Number.isInteger(o.ano) || o.ano! < 2020 || o.ano! > 2099) return { ok: false, error: 'Falta "ano" (entre 2020 y 2099).' };
   const y = o.ano!;
   const n = diasDeAno(y);
-  if (typeof o.dias !== 'string' || o.dias.length !== n || !/^[0-4]+$/.test(o.dias)) {
-    return { ok: false, error: `"dias" debe tener ${n} cifras de 0 a 4.` };
+  if (typeof o.dias !== 'string' || o.dias.length !== n || !/^[0-5]+$/.test(o.dias)) {
+    return { ok: false, error: `"dias" debe tener ${n} cifras de 0 a 5.` };
   }
   const fest = o.festivos ?? [];
   const serv = o.servicios ?? [];
@@ -206,7 +215,7 @@ export function validarCopia(obj: unknown): { ok: true; copia: Copia } | { ok: f
   if (!d.dias || typeof d.dias !== 'object') return { ok: false, error: 'Faltan los días.' };
   for (const [y, s] of Object.entries(d.dias)) {
     const ano = Number(y);
-    if (!Number.isInteger(ano) || typeof s !== 'string' || s.length !== diasDeAno(ano) || !/^[0-4]+$/.test(s)) {
+    if (!Number.isInteger(ano) || typeof s !== 'string' || s.length !== diasDeAno(ano) || !/^[0-5]+$/.test(s)) {
       return { ok: false, error: 'Los días del año ' + y + ' no son válidos.' };
     }
   }
@@ -218,10 +227,40 @@ export function validarCopia(obj: unknown): { ok: true; copia: Copia } | { ok: f
     copia: {
       version: 1,
       exportada: typeof o.exportada === 'string' ? o.exportada : '',
-      datos: { dias: d.dias as Record<string, string>, festivos: d.festivos, servicios: d.servicios,
+      datos: { dias: d.dias as Record<string, string>, festivos: d.festivos, servicios: d.servicios, comp: d.comp ?? {},
         ajustes: { ap_inicio: aj.ap_inicio ?? null, vacaciones: aj.vacaciones ?? {} } },
       compensados: o.compensados as string[],
       base: typeof o.base === 'string' ? o.base : 'Bombero forestal, BIR Cieza',
     },
   };
+}
+
+// ---- Festivos trabajados y su compensación ----
+export type EstadoComp = 'pendiente' | 'solicitado' | 'concedido' | 'disfrutado';
+export interface CompRegistro { estado: EstadoComp; dia: string | null }
+/** Un cambio en un día: [día, código, festivo que se gasta (solo con código 5)]. */
+export type Cambio = [number, Codigo, string?];
+
+/**
+ * Festivos trabajados, hasta hoy inclusive, que aún no se han gastado. Cuentan los que
+ * tienen el día marcado como trabajo o que confirmaste a mano. Del más antiguo al más nuevo.
+ */
+export function festivosSinDisfrutar(festivos: { fecha: string }[], h: number, dias: DiaDe, comp: Record<string, CompRegistro>): { fecha: string; estado: EstadoComp }[] {
+  const out: { fecha: string; estado: EstadoComp }[] = [];
+  for (const f of festivos) {
+    const n = desdeIso(f.fecha);
+    if (n == null || n > h) continue;
+    const r = comp[f.fecha];
+    if (r?.dia || r?.estado === 'disfrutado') continue;
+    if (!r && dias(n) !== 1) continue;
+    out.push({ fecha: f.fecha, estado: r?.estado ?? 'pendiente' });
+  }
+  return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
+/** Pasa la lista antigua de festivos usados al formato nuevo. No pisa lo que ya existe. */
+export function fusionarLegacy(comp: Record<string, CompRegistro>, legacy: string[]): Record<string, CompRegistro> {
+  const out = { ...comp };
+  for (const f of legacy) if (!(f in out)) out[f] = { estado: 'disfrutado', dia: null };
+  return out;
 }

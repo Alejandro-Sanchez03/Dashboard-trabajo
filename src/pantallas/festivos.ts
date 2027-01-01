@@ -1,67 +1,54 @@
 import * as C from '../calc';
 import * as M from '../modelo';
 import { icono } from '../iconos';
-import { vista, esc, hoy, festivosDeAno, festivosPorCompensar, aperturasDe, marcadosAp, mensajeAviso } from '../ui';
-import { aplicar } from './cuadrante';
+import { vista, esc, hoy, festivosDeAno, sinDisfrutar, mensajeAviso } from '../ui';
 
-const ESTADO = ['Sin marcar', 'Trabajas', 'Libras', 'Libras con AP', 'Vacaciones'];
+const ETIQ_ESTADO: Record<C.EstadoComp, string> = { pendiente: 'Por pedir', solicitado: 'Pedido', concedido: 'Concedido', disfrutado: 'Disfrutado' };
+const SIGUIENTE: Partial<Record<C.EstadoComp, C.EstadoComp>> = { pendiente: 'solicitado', solicitado: 'concedido' };
+const QUE_ES = ['Sin marcar', 'Trabajas', 'Libras', 'Libras con AP', 'Vacaciones', 'Compensado'];
+const nombreDe = (f: string): string => M.datos().festivos.find(x => x.fecha === f)?.nombre ?? 'Festivo';
 
 export function html(): string {
   const h = hoy();
   const y = vista.ano;
   const lista = festivosDeAno(y);
+  const comp = M.datos().comp;
   const cod = (f: M.Festivo) => M.codigo(C.desdeIso(f.fecha)!);
   const trabajo = lista.filter(f => cod(f) === 1).length;
   const libro = lista.filter(f => cod(f) > 1).length;
   const sin = lista.length - trabajo - libro;
-
-  // Cuál compensa pedir: festivos que trabajas, del futuro, ordenados por días libres seguidos
-  const ap = aperturasDe(y);
-  const marcados = marcadosAp(y);
-  const candidatos = lista
-    .map(f => ({ f, n: C.desdeIso(f.fecha)! }))
-    .filter(x => x.n >= h && M.codigo(x.n) === 1)
-    .map(x => {
-      const r = C.racha(x.n, M.codigo);
-      const v = C.apValido(x.n, marcados, ap);
-      return { ...x, r, v };
-    })
-    .sort((a, b) => b.r.d - a.r.d || a.n - b.n)
-    .slice(0, 3);
-
-  const recomend = candidatos.length
-    ? `<ol class="recom">${candidatos.map(c => `
-        <li>
-          <div><strong>${esc(c.f.nombre)}</strong>, ${C.corto(c.n)}</div>
-          <div class="sub">${c.r.d > 1 ? `${c.r.d} días libres seguidos, del ${C.corto(c.r.a)} al ${C.corto(c.r.b)}` : 'Un día suelto'}</div>
-          <div class="sub ${c.v.ok ? 'ok' : 'mal'}">${c.v.ok ? 'Te llega el asunto propio para esa fecha' : 'No te llega el asunto propio para esa fecha'}</div>
-          ${c.v.ok ? `<button class="btn-sec" data-a="pedir-ap" data-n="${c.n}">Pedir AP</button>` : ''}
-        </li>`).join('')}</ol>`
-    : `<p class="sub">${sin ? 'Cuando marques el cuadrante, aquí verás qué festivo te compensa más pedir.' : 'No te queda ningún festivo por trabajar este año.'}</p>`;
+  const pend = sinDisfrutar();
 
   const filas = lista.map(f => {
     const n = C.desdeIso(f.fecha)!;
-    const c = M.codigo(n);
-    const pasado = n < h;
-    const accion = c === 1 && !pasado ? `<button class="btn-sec" data-a="pedir-ap" data-n="${n}">Pedir AP</button>` : '';
-    const estado = `<span class="estado ${c === 1 ? 'k1' : c > 1 ? 'k2' : 'k0'}">${ESTADO[c]}</span>`;
-    return `<li class="fila${pasado ? ' pasado' : ''}">
-      <div class="f-fecha">${C.corto(n)}</div>
-      <div class="f-nombre"><strong>${esc(f.nombre)}</strong>${f.ambito ? `<span class="sub">${esc(f.ambito)}</span>` : ''}</div>
-      <div class="f-der">${estado}${accion}</div>
-    </li>`;
+    const r = comp[f.fecha];
+    const marca = r?.dia ? `Compensado el ${C.corto(C.desdeIso(r.dia)!)}` : r ? `Trabajado · ${ETIQ_ESTADO[r.estado]}` : QUE_ES[cod(f)];
+    const lo = n <= h && cod(f) !== 1 && !r
+      ? `<button class="btn-sec" data-a="lo-trabaje" data-v="${esc(f.fecha)}">Lo trabajé</button>` : '';
+    return `<li class="fila">
+      <div class="f-fecha">${C.corto(n)}<span class="sub">${C.anoDe(n)}</span></div>
+      <div class="f-nombre"><strong>${esc(f.nombre)}</strong><span class="sub">${esc(marca)}</span></div>
+      <div class="f-der">${lo}</div></li>`;
   }).join('');
 
-  const quitar = lista.map(f => `<li class="quita"><span>${C.corto(C.desdeIso(f.fecha)!)}, ${esc(f.nombre)}</span>
-      <button class="btn-sec" data-a="quitar-fest" data-v="${esc(f.fecha)}" aria-label="Quitar ${esc(f.nombre)}">Quitar</button></li>`).join('');
-
-  const pend = festivosPorCompensar();
-  const bloquePorComp = `<section class="tarjeta-sec"><h2>Festivos trabajados por compensar</h2>
-    ${pend.length ? `<ul class="lista">${pend.map(f => `<li class="fila"><div class="f-fecha">${C.corto(C.desdeIso(f.fecha)!)}</div>
-      <div class="f-nombre"><strong>${esc(f.nombre)}</strong><span class="sub">Márcalo como AP en el cuadrante del día que elijas</span></div>
-      <div class="f-der"><button class="btn-sec" data-a="comp-hecho" data-v="${esc(f.fecha)}">Ya lo he usado</button></div></li>`).join('')}</ul>`
-      : '<p class="sub">No tienes festivos trabajados pendientes.</p>'}
+  const bloquePend = `<section class="tarjeta-sec"><h2>Festivos por disfrutar</h2>
+    <p class="sub">Festivos que trabajaste y aún no has gastado. Para gastarlo, márcalo como «Festivo comp.» en el cuadrante.</p>
+    ${pend.length ? `<ul class="lista">${pend.map(p => {
+      const n = C.desdeIso(p.fecha)!;
+      const sig = SIGUIENTE[p.estado];
+      const r = comp[p.fecha];
+      return `<li class="fila">
+        <div class="f-fecha">${C.corto(n)}<span class="sub">${C.anoDe(n)}</span></div>
+        <div class="f-nombre"><strong>${esc(nombreDe(p.fecha))}</strong><span class="sub">${ETIQ_ESTADO[p.estado]}</span></div>
+        <div class="f-der">${sig ? `<button class="btn-sec" data-a="comp-estado" data-v="${esc(p.fecha)}" data-e="${sig}">Marcar ${ETIQ_ESTADO[sig].toLowerCase()}</button>` : ''}${r ? `<button class="btn-sec" data-a="comp-quitar" data-v="${esc(p.fecha)}">Quitar</button>` : ''}</div>
+      </li>`;
+    }).join('')}</ul>`
+    : '<p class="sub">No tienes festivos por disfrutar.</p>'}
   </section>`;
+
+  const quitar = lista.map(f => `<li class="fila">
+    <div class="f-nombre"><strong>${esc(f.nombre)}</strong><span class="sub">${C.corto(C.desdeIso(f.fecha)!)} ${C.anoDe(C.desdeIso(f.fecha)!)}</span></div>
+    <div class="f-der"><button class="btn-sec" data-a="quitar-fest" data-v="${esc(f.fecha)}" aria-label="Quitar ${esc(f.nombre)}">Quitar</button></div></li>`).join('');
 
   return `
   <section class="pantalla">
@@ -73,7 +60,6 @@ export function html(): string {
       </div>
     </div>
     ${mensajeAviso(vista.aviso)}
-    ${bloquePorComp}
 
     <div class="cifras">
       <div class="cif k1"><b>${trabajo}</b>te toca trabajar</div>
@@ -81,10 +67,7 @@ export function html(): string {
       <div class="cif k0"><b>${sin}</b>sin marcar</div>
     </div>
 
-    <section class="tarjeta-sec">
-      <h2>Cuál te compensa pedir</h2>
-      ${recomend}
-    </section>
+    ${bloquePend}
 
     <section class="tarjeta-sec">
       <h2>Lista del año</h2>
@@ -107,19 +90,11 @@ export function html(): string {
 
 export function click(t: HTMLElement): boolean {
   const a = t.dataset.a;
-  if (a === 'pedir-ap') {
-    const n = Number(t.dataset.n);
-    aplicar([[n, 3]]);
-    return true;
-  }
-  if (a === 'comp-hecho') {
-    M.marcarCompensado(t.dataset.v!, true);
-    return true;
-  }
-  if (a === 'quitar-fest') {
-    M.quitarFestivo(t.dataset.v!);
-    return true;
-  }
+  const v = t.dataset.v ?? '';
+  if (a === 'lo-trabaje') { M.fijarComp(v, { estado: 'pendiente', dia: null }); return true; }
+  if (a === 'comp-quitar') { M.fijarComp(v, null); return true; }
+  if (a === 'comp-estado') { M.fijarComp(v, { estado: t.dataset.e as C.EstadoComp, dia: null }); return true; }
+  if (a === 'quitar-fest') { M.quitarFestivo(v); return true; }
   if (a === 'anadir-fest') {
     const fe = (document.getElementById('nf-fecha') as HTMLInputElement).value;
     const nm = (document.getElementById('nf-nombre') as HTMLInputElement).value.trim();

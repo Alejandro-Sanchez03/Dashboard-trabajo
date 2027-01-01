@@ -32,4 +32,4 @@ export function icono(nombre: string, tam = 22): string {
 
 /** Icono por código de día: 0 sin marcar, 1 trabajo, 2 libre, 3 AP, 4 vacaciones. */
 export const iconoCodigo = (c: number, tam = 22): string =>
-  icono(['sin', 'trabajo', 'libre', 'ap', 'vac'][c] ?? 'sin', tam);
+  icono(['sin', 'trabajo', 'libre', 'ap', 'vac', 'libre'][c] ?? 'sin', tam);

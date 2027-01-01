@@ -1,6 +1,7 @@
 // Supabase: entrar con correo (código), enviar lo pendiente y recibir lo de la nube.
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import * as M from './modelo';
+import type { CompRegistro } from './calc';
 
 const URL_SUPA = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const CLAVE_SUPA = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -102,6 +103,11 @@ async function enviarOp(op: M.Op, uid: string): Promise<string | null> {
   } else if (tipo === 'ajustes') {
     const a = op.v as M.Ajustes;
     res = await supa.from('ajustes').upsert({ user_id: uid, ap_inicio: a.ap_inicio, vacaciones: a.vacaciones, updated_at: ahora }, { onConflict: 'user_id' });
+  } else if (tipo === 'comp') {
+    const v = op.v as { fecha: string; estado: string; dia: string | null };
+    res = op.t === 'del'
+      ? await supa.from('compensaciones').delete().eq('user_id', uid).eq('festivo', id)
+      : await supa.from('compensaciones').upsert({ user_id: uid, festivo: v.fecha, estado: v.estado, dia: v.dia, updated_at: ahora }, { onConflict: 'user_id,festivo' });
   } else {
     return null;
   }
@@ -110,17 +116,21 @@ async function enviarOp(op: M.Op, uid: string): Promise<string | null> {
 
 async function bajar(uid: string): Promise<void> {
   if (!supa) return;
-  const [c, f, s, a] = await Promise.all([
+  const [c, f, s, a, k] = await Promise.all([
     supa.from('cuadrante').select('ano,dias').eq('user_id', uid),
     supa.from('festivos').select('fecha,nombre,ambito').eq('user_id', uid),
     supa.from('servicios').select('id,fecha,nombre').eq('user_id', uid),
     supa.from('ajustes').select('ap_inicio,vacaciones').eq('user_id', uid).maybeSingle(),
+    supa.from('compensaciones').select('festivo,estado,dia').eq('user_id', uid),
   ]);
-  for (const r of [c, f, s, a]) if (r.error) throw new Error(r.error.message);
+  for (const r of [c, f, s, a, k]) if (r.error) throw new Error(r.error.message);
   const dias: Record<string, string> = {};
   for (const fila of (c.data ?? []) as { ano: number; dias: string }[]) dias[fila.ano] = fila.dias;
   const aj = a.data as { ap_inicio: string | null; vacaciones: Record<string, number> } | null;
+  const comp: Record<string, CompRegistro> = {};
+  for (const fila of (k.data ?? []) as { festivo: string; estado: CompRegistro['estado']; dia: string | null }[]) comp[fila.festivo] = { estado: fila.estado, dia: fila.dia };
   M.aplicarNube({
+    comp,
     dias,
     festivos: (f.data ?? []) as M.Festivo[],
     servicios: (s.data ?? []) as M.Servicio[],
